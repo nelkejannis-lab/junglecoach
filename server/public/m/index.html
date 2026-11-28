@@ -910,9 +910,9 @@ function gameRow(g, onclick) {
 const GS_Q = new Set([400, 420, 430, 440, 490, 700, 0]);
 const GS_REF = {
   TOP: {csm: 6.6, gold: .22, dmg: .23, kp: .40, obj: .25, vpm: .55, d10: 1.6},
-  JUNGLE: {csm: 5.5, gold: .21, dmg: .16, kp: .58, obj: .32, vpm: .95, d10: 1.5},
-  MIDDLE: {csm: 6.9, gold: .22, dmg: .26, kp: .52, obj: .16, vpm: .60, d10: 1.5},
-  BOTTOM: {csm: 7.1, gold: .23, dmg: .27, kp: .52, obj: .22, vpm: .45, d10: 1.45},
+  JUNGLE: {csm: 5.5, gold: .21, dmg: .16, kp: .60, obj: .35, vpm: .95, d10: 1.5},
+  MIDDLE: {csm: 6.7, gold: .22, dmg: .25, kp: .52, obj: .16, vpm: .60, d10: 1.5},
+  BOTTOM: {csm: 6.9, gold: .23, dmg: .26, kp: .52, obj: .22, vpm: .45, d10: 1.45},
   UTILITY: {csm: 1.0, gold: .13, dmg: .09, kp: .58, obj: .05, vpm: 1.9, d10: 1.75, sup: 350},
   NONE: {csm: 5.5, gold: .20, dmg: .20, kp: .52, obj: .20, vpm: .8, d10: 1.55},
 };
@@ -956,7 +956,7 @@ function gameScores(info) {
     const rr = active.reduce((s, x) => s + w[x] * c[x], 0) / coverage;
     const used = [...active].sort((x, y) => w[x] * (c[x] - 1) - w[y] * (c[y] - 1));
     out[p.puuid] = {score: Math.round(Math.max(1, Math.min(10, 5.5 + (rr - 1) * 4.5)) * 10) / 10, win: !!p.win,
-      version: 3, coverage: Math.round(coverage * 100) / 100, reference: "fixed_role_model", unavailable: Object.keys(w).filter(x => w[x] > 0 && !available[x]).map(x => GS_L[x]),
+      version: 4, coverage: Math.round(coverage * 100) / 100, reference: "fixed_role_model", unavailable: Object.keys(w).filter(x => w[x] > 0 && !available[x]).map(x => GS_L[x]),
       cats: Object.fromEntries(active.map(x => [x, Math.round(c[x] * 100) / 100])), why: [GS_L[used[used.length - 1]], GS_L[used[0]]]};
   });
   const order = Object.keys(out).sort((x, y) => out[y].score - out[x].score);

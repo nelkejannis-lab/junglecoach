@@ -800,7 +800,24 @@ def make_handler(gd, cfg, lcu):
             except (ConnectionResetError, BrokenPipeError):
                 pass  # the player cancelled this request (normal while seeking)
 
+        def _remote_ok(self):
+            """Phone/WLAN access (allow_phone) only with the pairing key: the local server can read your data,
+            change settings and start things, so nobody else in the network may use it."""
+            ip = (self.client_address or ("127.0.0.1",))[0]
+            if ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+                return True
+            import hmac
+            key = cfg.get("phone_key") or ""
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            got = self.headers.get("X-Moosi-Key") or (q.get("k") or [""])[0]
+            if key and got and hmac.compare_digest(key, got):
+                return True
+            self._send(403, {"error": "Zugriff aus dem Netzwerk nur mit Kopplungs-Schlüssel"})
+            return False
+
         def do_GET(self):
+            if not self._remote_ok():
+                return
             if self.path == "/api/update":
                 from . import updater
                 return self._send(200, updater.check())
@@ -1132,6 +1149,8 @@ def make_handler(gd, cfg, lcu):
             return json.loads(self.rfile.read(n) or b"{}") if n else {}
 
         def do_POST(self):
+            if not self._remote_ok():
+                return
             if self.path == "/api/refresh":
                 friends.SUMMARY.clear()
                 COACH.clear()
@@ -1315,6 +1334,10 @@ def start(cfg=None):
     threading.Thread(target=sync_loop, args=(cfg,), daemon=True).start()
     port = cfg.get("port", 8765)
     host = "0.0.0.0" if cfg.get("allow_phone", False) else "127.0.0.1"
+    if cfg.get("allow_phone") and not cfg.get("phone_key"):
+        import secrets
+        cfg["phone_key"] = secrets.token_urlsafe(16)   # pairing key for every request from the network
+        save_config(cfg)
     srv = ThreadingHTTPServer((host, port), make_handler(gd, cfg, lcu))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://localhost:{port}"

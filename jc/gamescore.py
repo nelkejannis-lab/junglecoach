@@ -12,14 +12,14 @@ Built so the SAME performance always gets the SAME number:
 The same formula runs in the mobile/web app (server/public/m/index.html, gameScores) – keep both in sync,
 tests/test_gamescore.py has shared reference cases.
 """
-VERSION = 3
+VERSION = 4
 SR_QUEUES = {400, 420, 430, 440, 490, 700, 0}   # Summoner's Rift (draft, solo, blind, flex, quickplay, clash, custom)
 
 REF = {   # "good" = 1.0 per role
     "TOP": {"csm": 6.6, "gold": .22, "dmg": .23, "kp": .40, "obj": .25, "vpm": .55, "d10": 1.6},
-    "JUNGLE": {"csm": 5.5, "gold": .21, "dmg": .16, "kp": .58, "obj": .32, "vpm": .95, "d10": 1.5},
-    "MIDDLE": {"csm": 6.9, "gold": .22, "dmg": .26, "kp": .52, "obj": .16, "vpm": .60, "d10": 1.5},
-    "BOTTOM": {"csm": 7.1, "gold": .23, "dmg": .27, "kp": .52, "obj": .22, "vpm": .45, "d10": 1.45},
+    "JUNGLE": {"csm": 5.5, "gold": .21, "dmg": .16, "kp": .60, "obj": .35, "vpm": .95, "d10": 1.5},
+    "MIDDLE": {"csm": 6.7, "gold": .22, "dmg": .25, "kp": .52, "obj": .16, "vpm": .60, "d10": 1.5},
+    "BOTTOM": {"csm": 6.9, "gold": .23, "dmg": .26, "kp": .52, "obj": .22, "vpm": .45, "d10": 1.45},
     "UTILITY": {"csm": 1.0, "gold": .13, "dmg": .09, "kp": .58, "obj": .05, "vpm": 1.9, "d10": 1.75, "sup": 350},
     "NONE": {"csm": 5.5, "gold": .20, "dmg": .20, "kp": .52, "obj": .20, "vpm": .8, "d10": 1.55},
 }
