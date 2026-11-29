@@ -1331,7 +1331,8 @@ function renderAnalyse() {
   h += `<div class="card wide an-tabs"><div class="seg">${tabs.map(([k, l]) => `<button class="${anTab === k ? "on" : ""}" onclick="anTab='${k}';render()">${l}</button>`).join("")}</div>
     ${s && s.games ? `<div class="an-sum"><span><b>${s.winrate}%</b> WR</span><span><b class="${col(s.avg_gold_diff_10)}">${sign(s.avg_gold_diff_10)}</b> Gold @10</span><span><b>${s.avg_jungle_cs_5}</b> CS @5</span><span><b>${esc(s.objectives_pre20)}</b> Obj. vor 20'</span></div>` : ""}</div>`;
   if (anTab === "games") {
-    if (!r) h += card("", "", empty("🔍", "Noch keine Games geprüft", `<p>Moosi prüft deine letzten Ranked-Games Minute für Minute: Tode, Objectives, Ganks.</p><button class="btn" onclick="loadReview()">Games prüfen lassen</button>`), true);
+    const ctaShown = A || (profData && !profLoading);   // the hero card already carries the button
+    if (!r) h += card("", "", empty("🔍", "Noch keine Games geprüft", `<p>Moosi prüft deine letzten Ranked-Games Minute für Minute: Tode, Objectives, Ganks.</p>${ctaShown ? `<p class="small muted">Starte oben mit „Games prüfen lassen“.</p>` : `<button class="btn" onclick="loadReview()">Games prüfen lassen</button>`}`), true);
     else {
       if ((s.tips || []).length) h += `<div class="card wide tipbar"><b>👉 Wichtigste Änderung:</b> ${esc(s.tips[0])}</div>`;
       h += gamesPanel(r);
