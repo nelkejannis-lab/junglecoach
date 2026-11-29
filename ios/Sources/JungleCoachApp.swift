@@ -6,7 +6,7 @@ import Security
 // Jungle Coach for iPhone: shows the mobile web app (stats, past games, friends, coach summary)
 // and handles the Google / Discord login natively with ASWebAuthenticationSession.
 let SERVER = "https://moosi.app"
-let BG = UIColor(red: 0.027, green: 0.039, blue: 0.071, alpha: 1)
+let BG = UIColor(red: 0.039, green: 0.031, blue: 0.027, alpha: 1)  // #0a0807 (Ember)
 
 @main
 struct JungleCoachApp: App {

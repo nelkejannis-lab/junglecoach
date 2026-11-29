@@ -9,7 +9,7 @@ import json
 import sys
 import urllib.request
 
-BG, CARD, CHIP, TXT, MUTED = "#0a0e18", "#131a2e", "#1b2440", "#eef2ff", "#8b93a7"
+BG, CARD, CHIP, TXT, MUTED = "#0c0908", "#1a1410", "#261d17", "#f6f1ec", "#a39a92"
 CYAN, GREEN, ORANGE, RED, GOLD, VIOLET = "#22d3ee", "#34d399", "#fbbf24", "#fb7185", "#f5c451", "#a78bfa"
 TONE = {"warn": ORANGE, "bad": RED, "good": GREEN, "info": CYAN, "calm": VIOLET}
 KEY = "#010203"  # transparent key colour for the rounded corners
@@ -138,7 +138,8 @@ class MSG(ctypes.Structure):
 # UpdateLayeredWindow). Style like an iOS Live Activity: continuous rounded corners, system colours,
 # tinted status card with symbol (colour + shape), thin progress bar, grouped rows with hairlines.
 SS = 2  # supersampling
-A_GREEN, A_ORANGE, A_RED, A_BLUE, A_PURPLE, A_YELLOW = "#30d158", "#ff9f0a", "#ff453a", "#0a84ff", "#bf5af2", "#ffd60a"
+A_GREEN, A_ORANGE, A_RED, A_BLUE, A_PURPLE, A_YELLOW = "#30d158", "#ffd60a", "#ff453a", "#ff7a1a", "#bf5af2", "#ffd60a"
+# Ember theme: A_BLUE is the Moosi accent (now orange), A_ORANGE the warning tone (now yellow, so it never looks like the accent)
 A_TONE = {RED: A_RED, ORANGE: A_ORANGE, GREEN: A_GREEN, CYAN: A_BLUE, VIOLET: A_PURPLE}
 
 
@@ -213,8 +214,8 @@ def _moosi_img(mood, px):
 
 
 def _monster_pil(d, x, y, s, mood):
-    body = _rgb({"bad": A_RED, "warn": A_ORANGE, "good": A_GREEN}.get(mood, "#2dd4bf"))
-    dark = _rgb("#0b0f1a")
+    body = _rgb({"bad": A_RED, "warn": A_ORANGE, "good": A_GREEN}.get(mood, "#ff7a1a"))
+    dark = _rgb("#140f0c")
     d.polygon([(x + s * .2, y + s * .36), (x + s * .02, y + s * .02), (x + s * .44, y + s * .2)], fill=body)
     d.polygon([(x + s * .8, y + s * .36), (x + s * .98, y + s * .02), (x + s * .56, y + s * .2)], fill=body)
     d.ellipse([x, y + s * .12, x + s, y + s], fill=body)
@@ -426,7 +427,7 @@ def render_image(m, W=300, fonts=None, item_icon=None, bg_opacity=0.72, move=Fal
     # ---- glass panel: continuous corners, translucent, hairline border
     base = Image.new("RGBA", (Wp, H), (0, 0, 0, 0))
     bd = ImageDraw.Draw(base)
-    bd.rounded_rectangle([0, 0, Wp - 1, H - 1], 24 * k, fill=_rgb("#1c1c1e", int(255 * bg_opacity)),
+    bd.rounded_rectangle([0, 0, Wp - 1, H - 1], 24 * k, fill=_rgb("#1a1410", int(255 * bg_opacity)),
                          outline=_rgb(A_BLUE) if move else _rgb("#ffffff", 40), width=max(1, int((2 if move else 1) * k)))
     out = Image.alpha_composite(base, under.crop((0, 0, Wp, H)))
     out = Image.alpha_composite(out, fg.crop((0, 0, Wp, H)))
@@ -453,11 +454,14 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
     note_lines = note_lines[:10]
     line_h = probe.textbbox((0, 0), "Äg", font=F["body"])[3] + 5 * k
     note_h = (36 * k + len(note_lines) * line_h + 14 * k) if note_lines else 0
-    head = 44 * k if choices else 0
+    t = {"de": ("Nächstes Item wählen", "Tab halten · Item anklicken"), "en": ("Choose next item", "Hold Tab · click an item")}[lang]
+    # title + hint side by side only if they fit; otherwise the hint goes on its own line (no overlap with 2-3 items)
+    two_lines = probe.textlength(t[0], font=F["bodyb"]) + probe.textlength(t[1], font=F["cap"]) + 16 * k > Wp - 2 * pad
+    head = ((62 if two_lines else 44) * k) if choices else 0
     Hp = int(pad + note_h + (pad if note_lines and choices else 0) + head + rows_n * (tile + name_h) + max(0, rows_n - 1) * gap + (pad if choices else 0))
     im = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, Wp - 1, Hp - 1], 24 * k, fill=_rgb("#1c1c1e", 235), outline=_rgb("#ffffff", 40), width=max(1, int(k)))
+    d.rounded_rectangle([0, 0, Wp - 1, Hp - 1], 24 * k, fill=_rgb("#1a1410", 235), outline=_rgb("#ffffff", 40), width=max(1, int(k)))
     y = pad
     if note_lines:   # sticky note
         d.rounded_rectangle([pad, y, Wp - pad, y + note_h], 16 * k, fill=_rgb("#fde68a", 235))
@@ -467,11 +471,13 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
             d.text((pad + 14 * k, yy), ln, font=F["body"], fill=_rgb("#1c1917"))
             yy += line_h
         y += note_h + pad
-    t = {"de": ("Nächstes Item wählen", "Tab halten · Item anklicken"), "en": ("Choose next item", "Hold Tab · click an item")}[lang]
     if choices:
         d.text((pad, y - 2 * k), t[0], font=F["bodyb"], fill=_rgb("#ffffff"))
-        d.text((Wp - pad, y), t[1], font=F["cap"], fill=_rgb("#ebebf5", 150), anchor="ra")
-        head = y + 32 * k
+        if two_lines:
+            d.text((pad, y + 22 * k), t[1], font=F["cap"], fill=_rgb("#ebebf5", 150))
+        else:
+            d.text((Wp - pad, y), t[1], font=F["cap"], fill=_rgb("#ebebf5", 150), anchor="ra")
+        head = y + (50 if two_lines else 32) * k
     rects = []
     for i, c in enumerate(choices):
         r, col = divmod(i, cols)
@@ -493,7 +499,7 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
             d.rounded_rectangle([x0 - 3 * k, y0 - 3 * k, x0 + tile + 3 * k, y0 + tile + 3 * k], 16 * k,
                                 outline=_rgb(A_BLUE), width=int(3 * k))
             cx, cy, rr = x0 + tile - 4 * k, y0 + 4 * k, 10 * k
-            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=_rgb(A_BLUE), outline=_rgb("#1c1c1e"), width=int(2 * k))
+            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=_rgb(A_BLUE), outline=_rgb("#1a1410"), width=int(2 * k))
             d.line([(cx - 4.5 * k, cy), (cx - 1.2 * k, cy + 3.5 * k), (cx + 4.8 * k, cy - 3.8 * k)], fill=_rgb("#ffffff"), width=int(2.2 * k))
         elif c.get("core"):
             d.rounded_rectangle([x0 + 5 * k, y0 + 5 * k, x0 + 5 * k + d.textlength("Build", font=F["cap"]) + 10 * k, y0 + 5 * k + 16 * k],
