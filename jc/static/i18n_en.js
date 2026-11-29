@@ -781,7 +781,6 @@ window.I18N_EN = {
 "Noch keine passenden Champions – spiel ein paar Games auf dieser Rolle oder füge Champions zu deinem Pool hinzu.": "No matching champions yet – play a few games in this role or add champions to your pool.",
 "Pick-Vorschläge": "Pick suggestions",
 "Score: bis zu 10 bewertbare aus den letzten 20 Matches · alle Queues": "Score: up to 10 rateable games from the last 20 matches · all queues",
-"Seite": "Page",
 "Spieler-Analyse": "Player analysis",
 "Spieler": "Player",
 "Lädt …": "Loading …",
