@@ -651,7 +651,7 @@ const DD = () => `https://ddragon.leagueoflegends.com/cdn/${profData && profData
 const img = (src, size, round) => `<img src="${src}" width="${size}" height="${size}" loading="lazy" style="border-radius:${round ? "50%" : "8px"};background:var(--card2);flex:none" onerror="this.style.visibility='hidden'">`;
 const champImg = (c, s = 36) => img(`${DD()}/img/champion/${encodeURIComponent(c)}.png`, s);
 const itemImg = i => i ? img(`${DD()}/img/item/${i}.png`, 24) : `<span style="width:24px;height:24px;border-radius:6px;background:var(--card2);display:inline-block"></span>`;
-const ago = ts => { const d = (Date.now() / 1000 - ts) / 3600; return d < 1 ? "gerade eben" : d < 24 ? `vor ${Math.round(d)} Std.` : `vor ${Math.round(d / 24)} Tg.`; };
+const ago = ts => { const d = (Date.now() / 1000 - ts) / 3600, en = LANG === "en"; return d < 1 ? (en ? "just now" : "gerade eben") : d < 24 ? (en ? `${Math.round(d)} h ago` : `vor ${Math.round(d)} Std.`) : (en ? `${Math.round(d / 24)} d ago` : `vor ${Math.round(d / 24)} Tg.`); };
 function rankBlock(label, r) {
   if (!r) return `<div class="stat"><span>${label}</span><b class="muted" style="font-size:17px">Unranked</b></div>`;
   return `<div class="stat"><span>${label}</span><b style="font-size:19px">${esc(cap(r.tier))} ${esc(r.division)} · ${r.lp} LP</b>
@@ -1871,9 +1871,10 @@ function setLang(l) {
   const dict = window.I18N_EN || {};
   const keys = Object.keys(dict).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   TR_RE = keys.length ? new RegExp("(?<![\\p{L}\\d])(" + keys.join("|") + ")(?![\\p{L}])", "gu") : null;
-  translateTree(document.querySelector("aside")); renderedView = null; render();
+  translateTree(document.querySelector("aside")); translateTree(document.querySelector(".tsearch")); renderedView = null; render();
 }
-const tr = t => (LANG === "en" && TR_RE && t && /[A-Za-zÄÖÜäöüß]/.test(t)) ? t.replace(TR_RE, m => window.I18N_EN[m] ?? m) : t;
+// keeps a capital letter at the start of a text ("Games" -> "Games", not the mid-sentence "games")
+const tr = t => (LANG === "en" && TR_RE && t && /[A-Za-zÄÖÜäöüß]/.test(t)) ? t.replace(TR_RE, (m, _g, i) => { const v = window.I18N_EN[m] ?? m; return !t.slice(0, i).trim() && /^[A-ZÄÖÜ]/.test(m) && v ? v[0].toUpperCase() + v.slice(1) : v; }) : t;
 function translateTree(root) {
   if (LANG !== "en" || !root || !TR_RE) return;
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
