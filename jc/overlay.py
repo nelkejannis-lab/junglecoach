@@ -515,30 +515,63 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
 
 
 def render_reminder(points, scale=1.0, lang="de", fonts=None, W=300):
-    """Small card with your 3 reminder points; pops up for a few seconds with every ping (off by default)."""
-    from PIL import Image, ImageDraw
+    """Glass card (style of the design file): frosted gradient light->dark, bright 1px edge, thin top highlight,
+    soft shadow, header pill and gradient number bubbles. Pops up with every ping (off by default).
+    The image has a transparent margin of REM_MARGIN for the shadow."""
+    from PIL import Image, ImageDraw, ImageFilter
     F = fonts or pil_fonts(scale)
     k = SS * scale
-    Wp, pad = int(W * k), 14 * k
+    Wp, pad, m = int(W * k), 16 * k, int(REM_MARGIN * k)
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
-    rows = [_wrap(probe, p, F["body"], Wp - 2 * pad - 30 * k)[:3] for p in points[:3] if str(p).strip()]
+    rows = [_wrap(probe, p, F["body"], Wp - 2 * pad - 34 * k)[:3] for p in points[:3] if str(p).strip()]
     line_h = probe.textbbox((0, 0), "Äg", font=F["body"])[3] + 5 * k
-    Hp = int(pad + 26 * k + sum(len(r) * line_h + 8 * k for r in rows) + pad)
-    im = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, Wp - 1, Hp - 1], 20 * k, fill=_rgb("#1c1c1e", 235), outline=_rgb("#ffffff", 40), width=max(1, int(k)))
-    d.rounded_rectangle([0, 0, 5 * k, Hp - 1], 3 * k, fill=_rgb(CYAN))
-    d.text((pad, pad - 2 * k), {"de": "DENK DRAN", "en": "REMEMBER"}[lang], font=F["capb"], fill=_rgb(CYAN))
-    y = pad + 24 * k
+    Hp = int(pad + 34 * k + sum(len(r) * line_h + 10 * k for r in rows) + pad - 4 * k)
+    R = 22 * k
+    full = Image.new("RGBA", (Wp + 2 * m, Hp + 2 * m), (0, 0, 0, 0))
+    # soft shadow below the card
+    sh = Image.new("L", full.size, 0)
+    ImageDraw.Draw(sh).rounded_rectangle([m + 6 * k, m + 14 * k, m + Wp - 6 * k, m + Hp + 4 * k], R, fill=150)
+    full.paste((0, 0, 0, 255), (0, 0), sh.filter(ImageFilter.GaussianBlur(12 * k)))
+    # frosted glass body: light at the top, dark at the bottom, faint teal ambient light top-left
+    body = Image.new("RGBA", (Wp, Hp))
+    bd = ImageDraw.Draw(body)
+    for y in range(Hp):
+        t = y / max(1, Hp - 1)
+        top, bot = (52, 60, 78), (15, 19, 31)
+        c = tuple(int(top[i] + (bot[i] - top[i]) * min(1, t * 1.4)) for i in range(3))
+        bd.line([(0, y), (Wp, y)], fill=c + (int(228 + 12 * t),))
+    glow = Image.new("L", (Wp, Hp), 0)
+    ImageDraw.Draw(glow).ellipse([-Wp * .25, -Hp * .6, Wp * .55, Hp * .5], fill=60)
+    body = Image.composite(Image.new("RGBA", (Wp, Hp), (45, 212, 191, 255)), body, glow.filter(ImageFilter.GaussianBlur(30 * k)).point(lambda v: v // 2))
+    mask = Image.new("L", (Wp, Hp), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, Wp - 1, Hp - 1], R, fill=255)
+    full.paste(body, (m, m), mask)
+    d = ImageDraw.Draw(full)
+    d.rounded_rectangle([m, m, m + Wp - 1, m + Hp - 1], R, outline=_rgb("#ffffff", 58), width=max(1, int(k)))
+    d.line([(m + R, m + 1.5 * k), (m + Wp - R, m + 1.5 * k)], fill=_rgb("#ffffff", 110), width=max(1, int(1.2 * k)))  # top highlight
+    # header pill
+    label = {"de": "DENK DRAN", "en": "REMEMBER"}[lang]
+    tw = d.textlength(label, font=F["capb"])
+    px, py = m + pad, m + pad - 2 * k
+    d.rounded_rectangle([px, py, px + tw + 30 * k, py + 22 * k], 11 * k, fill=_rgb("#ffffff", 26), outline=_rgb("#ffffff", 46), width=max(1, int(k)))
+    d.ellipse([px + 9 * k, py + 8 * k, px + 15 * k, py + 14 * k], fill=_rgb("#2dd4bf"))
+    d.text((px + 21 * k, py + 11 * k), label, font=F["capb"], fill=_rgb("#ffffff"), anchor="lm")
+    y = py + 34 * k
     for i, r in enumerate(rows, 1):
-        cx, cy, rr = pad + 9 * k, y + line_h / 2 - 1 * k, 9 * k
-        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=_rgb("#ffffff", 28))
-        d.text((cx, cy), str(i), font=F["capb"], fill=_rgb("#ffffff"), anchor="mm")
+        cx, cy, rr = m + pad + 11 * k, y + line_h / 2 - 1 * k, 11 * k
+        bub = Image.new("RGBA", (int(2 * rr), int(2 * rr)))
+        bdd = ImageDraw.Draw(bub)
+        for xx in range(int(2 * rr)):   # teal -> indigo, like the active nav pill of the design file
+            t = xx / max(1, 2 * rr - 1)
+            bdd.line([(xx, 0), (xx, 2 * rr)], fill=(int(45 + 84 * t), int(212 - 72 * t), int(191 + 57 * t), 255))
+        bm = Image.new("L", bub.size, 0)
+        ImageDraw.Draw(bm).ellipse([0, 0, bub.size[0] - 1, bub.size[1] - 1], fill=255)
+        full.paste(bub, (int(cx - rr), int(cy - rr)), bm)
+        d.text((cx, cy), str(i), font=F["capb"], fill=_rgb("#04131a"), anchor="mm")
         for j, ln in enumerate(r):
-            d.text((pad + 26 * k, y + j * line_h), ln, font=F["body"], fill=_rgb("#ffffff"))
-        y += len(r) * line_h + 8 * k
-    return im.resize((int(Wp / SS), int(Hp / SS)), Image.LANCZOS)
-
+            d.text((m + pad + 32 * k, y + j * line_h), ln, font=F["body"], fill=_rgb("#ffffff"))
+        y += len(r) * line_h + 10 * k
+    return full.resize((int(full.size[0] / SS), int(full.size[1] / SS)), Image.LANCZOS)
 
 def premultiplied_bgra(im):
     """RGBA (PIL) -> premultiplied BGRA bytes for UpdateLayeredWindow."""
@@ -577,7 +610,7 @@ class _BLEND(ctypes.Structure):
                 ("AlphaFormat", ctypes.c_ubyte)]
 
 
-def _ulw(hwnd, im, x, y):
+def _ulw(hwnd, im, x, y, alpha=255):
     """Shows an RGBA image as the window content with per-pixel alpha (Win32 UpdateLayeredWindow)."""
     u, g, wt = _gdi()
     w, h = im.size
@@ -590,13 +623,30 @@ def _ulw(hwnd, im, x, y):
     ctypes.memmove(bits, data, len(data))
     old = g.SelectObject(mem, hbmp)
     pt, size, src = wt.POINT(int(x), int(y)), wt.SIZE(w, h), wt.POINT(0, 0)
-    blend = _BLEND(0, 0, 255, 1)  # AC_SRC_OVER, AC_SRC_ALPHA
+    blend = _BLEND(0, 0, int(max(0, min(255, alpha))), 1)  # AC_SRC_OVER, constant alpha, AC_SRC_ALPHA
     u.UpdateLayeredWindow(hwnd, screen, ctypes.byref(pt), ctypes.byref(size), mem, ctypes.byref(src), 0,
                           ctypes.byref(blend), 2)  # ULW_ALPHA
     g.SelectObject(mem, old)
     g.DeleteObject(hbmp)
     g.DeleteDC(mem)
     u.ReleaseDC(None, screen)
+
+
+def _ulw_move(hwnd, x, y, alpha):
+    """Animation frame: only position and overall opacity change, the image stays (no hdcSrc needed)."""
+    u, _, wt = _gdi()
+    pt = wt.POINT(int(x), int(y))
+    blend = _BLEND(0, 0, int(max(0, min(255, alpha))), 1)
+    u.UpdateLayeredWindow(hwnd, None, ctypes.byref(pt), None, None, None, 0, ctypes.byref(blend), 2)
+
+
+def ease_out_back(t, k=1.5):
+    """0..1 with a small overshoot at the end – the 'pop' of the reminder card."""
+    t -= 1
+    return 1 + (k + 1) * t ** 3 + k * t ** 2
+
+
+REM_MARGIN = 18   # transparent border around the reminder card for its soft shadow (px at scale 1)
 
 
 def _chime_wav(path, kind="remind", volume=0.5):
@@ -729,24 +779,55 @@ def run(url, cfg):
         rhwnd = ctypes.windll.user32.GetParent(rem_win.winfo_id()) or rem_win.winfo_id()
         _set_clickthrough(rhwnd, True)
     rem_win.withdraw()
-    rem = {"shown": False, "job": None}
+    rem = {"shown": False, "job": None, "anim": None, "xy": (0, 0)}
+
+    def _rem_anim(frames, ms, step, done=None):
+        """Runs an animation of `frames` steps; step(t) gets 0..1."""
+        if rem.get("anim"):
+            root.after_cancel(rem["anim"])
+        state = {"i": 0}
+
+        def tick():
+            state["i"] += 1
+            t = min(1.0, state["i"] / frames)
+            try:
+                step(t)
+            except Exception:  # noqa: BLE001 - window gone
+                return
+            if t < 1:
+                rem["anim"] = root.after(ms, tick)
+            else:
+                rem["anim"] = None
+                if done:
+                    done()
+        tick()
 
     def hide_reminder():
         rem["job"] = None
-        if rem["shown"]:
+        if not rem["shown"]:
+            return
+        x, y = rem["xy"]
+
+        def gone():
             rem_win.withdraw()
             rem["shown"] = False
+        if win:   # fade out while sliding down a little
+            _rem_anim(11, 16, lambda t: _ulw_move(rhwnd, x, y + int(10 * base_scale * t), int(255 * (1 - t) ** 1.5)), gone)
+        else:
+            gone()
 
     def show_reminder(points, secs):
         if not points or not st["visible"] or st["move"]:
             return
         im = render_reminder(points, base_scale * st["size"], st["lang"], fonts_for(st["size"]), W)
+        mg = int(REM_MARGIN * base_scale * st["size"])
         mh = st["img"].size[1] if (st["img"] is not None and st["shown"]) else 0
         sw_, sh_ = root.winfo_screenwidth(), root.winfo_screenheight()
-        x = max(0, min(pos["x"], sw_ - im.size[0]))
-        y = pos["y"] + mh + int(10 * base_scale)
-        if y + im.size[1] > sh_:
-            y = max(0, pos["y"] - im.size[1] - int(10 * base_scale))
+        x = max(-mg, min(pos["x"] - mg, sw_ - im.size[0] + mg))
+        y = pos["y"] + mh + int(4 * base_scale) - mg
+        if y + im.size[1] - mg > sh_:
+            y = max(-mg, pos["y"] - im.size[1] + mg - int(4 * base_scale))
+        rem["xy"] = (x, y)
         rem_win.geometry(f"{im.size[0]}x{im.size[1]}+{x}+{y}")
         if not rem["shown"]:
             rem_win.deiconify()
@@ -754,8 +835,10 @@ def run(url, cfg):
             if win:   # deiconify resets the style -> layered + click-through again
                 _set_clickthrough(rhwnd, True)
                 _topmost(rhwnd)
-        if win:
-            _ulw(rhwnd, im.convert("RGBA"), x, y)
+        if win:   # pop in: glide up from below with a small overshoot, fade in
+            lift = int(18 * base_scale)
+            _ulw(rhwnd, im.convert("RGBA"), x, y + lift, 0)
+            _rem_anim(18, 16, lambda t: _ulw_move(rhwnd, x, y + int(lift * (1 - ease_out_back(t))), int(255 * min(1, t * 1.8))))
         else:
             from PIL import ImageTk
             ph = ImageTk.PhotoImage(im)
