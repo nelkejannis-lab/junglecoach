@@ -1275,6 +1275,17 @@ function sessionsCards() {
     ` · ${(se.clips || []).filter(c => (c.kind || "mistake") === "mistake").length} Fehler · ${(se.clips || []).filter(c => c.kind === "review").length} Prüfen · ${(se.clips || []).filter(c => c.kind === "highlight").length} Highlights`, clipPlayer(se.id, se.clips), true)).join("");
 }
 // per-game coaching: top 3 good / top 3 bad (with the reason) + learnings for the next game (jc/learnings.py)
+// game stats for analysed games of other roles (the jungle ones show them inside deepCard)
+function gameStatsCard(g) {
+  const st = g.stats || {}, dur = g.duration ? Math.round(g.duration / 60) : null;
+  const cell = (v, l) => v == null ? "" : `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  const cells = [cell(esc(g.kda), "KDA"), cell(dur != null ? dur + " Min" : null, "Dauer"), cell(st.cs10, "CS @10"), cell(st.kp != null ? st.kp + "%" : null, "Kill-Beteiligung"),
+    cell(st.dmg_share != null ? st.dmg_share + "%" : null, "Schadensanteil"), cell(st.dpm, "Schaden / Min"), cell(st.gpm, "Gold / Min"), cell(st.vpm, "Vision / Min"),
+    cell(st.cw, "Control Wards"), cell(st.solo_kills, "Solo-Kills"), cell(st.dead_share != null ? st.dead_share + "%" : null, "Zeit tot")].join("");
+  return card(`Game-Stats · ${g.champion} vs ${g.enemy || "?"}`, `${g.win ? "Sieg" : "Niederlage"} · ${esc(ROLE_DE[g.role] || g.role || "")}${gStart(g) ? " · " + ago(gStart(g)) : ""}`,
+    `<div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))">${cells}</div>
+     ${g.match_id ? `<button class="btn sec" style="margin-top:14px" onclick="openMatch('${esc(g.match_id)}')">Ganzes Game ansehen – alle 10 Spieler, Items, Scores</button>` : ""}`, true);
+}
 function learningsCard(L, title) {
   if (!L || (!(L.good || []).length && !(L.bad || []).length)) return "";
   const item = (x, ok) => `<div class="lrn-i ${ok ? "ok" : "no"}"><span class="lrn-ic">${ok ? "✓" : "✕"}</span><div><b>${esc(x.title)}</b><p>${esc(x.why)}</p></div></div>`;
@@ -1520,7 +1531,7 @@ function gamesPanel(r) {
   const g = all[selGame];
   return `<div class="card wide an-split"><div class="an-list">${list}
       ${pages > 1 ? `<div class="pager"><button class="btn sec" ${anPage ? "" : "disabled"} onclick="anPage--;render()">‹</button><span class="small muted">${LANG === "en" ? "Page" : "Seite"} ${anPage + 1} / ${pages}</span><button class="btn sec" ${anPage < pages - 1 ? "" : "disabled"} onclick="anPage++;render()">›</button></div>` : ""}</div>
-    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g && g.learnings ? learningsCard(g.learnings, `Coaching · ${g.champion} vs ${g.enemy || "?"}`) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
+    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g && g.learnings ? gameStatsCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
 }
 function renderAnalyse() {
   const r = reviewData;
