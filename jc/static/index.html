@@ -607,6 +607,12 @@ body:has(.mmodal) .shell > main { backdrop-filter:none; -webkit-backdrop-filter:
 .gbar i { display:block; height:100%; border-radius:99px; background:var(--grad); transform-origin:left; }
 #main.enter .gbar i { animation:grow 1s .3s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes grow { from { transform:scaleX(0); } }
+.lrn-fu { margin:0 0 16px; padding:14px 16px; border-radius:16px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); }
+.lrn-fu-h { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px; } .lrn-fu-score { font-size:12px; font-weight:800; }
+.lrn-fu-i { display:flex; gap:10px; align-items:center; padding:5px 0; } .lrn-fu-i b { font-size:13.5px; }
+.lrn-fu-i.ok .lrn-ic { background:rgba(52,211,153,.16); color:var(--green); } .lrn-fu-i.no .lrn-ic { background:rgba(251,113,133,.16); color:var(--red); }
+.lrn-fu-i.na .lrn-ic { background:rgba(255,255,255,.08); color:var(--sec); }
+.lrn-streak { margin-left:8px; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(251,191,36,.16); color:#fbbf24; }
 /* one style for every secondary action */
 .seeall { justify-content:center; gap:8px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); color:var(--txt); font-weight:700; padding:11px 16px; }
 /* visible keyboard focus everywhere */
@@ -964,7 +970,7 @@ const ago = ts => { const d = (Date.now() / 1000 - ts) / 3600, en = LANG === "en
 function rankBlock(label, r) {
   if (!r) return `<div class="stat"><span>${label}</span><b class="muted" style="font-size:17px">Unranked</b></div>`;
   return `<div class="stat"><span>${label}</span><b style="font-size:19px">${esc(cap(r.tier))} ${esc(r.division)} · ${r.lp} LP</b>
-    <span>${r.wins}S ${r.losses}N · <span class="${r.winrate >= 50 ? "green" : "red"}">${r.winrate}%</span>${r.hot_streak ? " · 🔥 Serie" : ""}</span></div>`;
+    <span>${r.wins}${LANG === "en" ? "W" : "S"} ${r.losses}${LANG === "en" ? "L" : "N"} · <span class="${r.winrate >= 50 ? "green" : "red"}">${r.winrate}%</span>${r.hot_streak ? " · 🔥 Serie" : ""}</span></div>`;
 }
 function renderProfile() {
   const own = (cfgData || {}).riot_id;
@@ -1404,6 +1410,8 @@ function goalsCard() {
   const w = A && A.weaknesses[0];
   if (w) goals.push({t: `Trainingsfokus: ${w.label}`, sub: `${w.v.toFixed(1)} von 5,5 Richtwert`, p: Math.min(100, Math.round(w.v / 5.5 * 100))});
   if (solo && solo.lp != null && !["MASTER", "GRANDMASTER", "CHALLENGER"].includes(solo.tier)) goals.push({t: "Nächste Division", sub: `${rankPlain(solo)} · ${solo.lp} von 100 LP`, p: Math.min(100, solo.lp)});
+  const lastFu = reviewData ? anAll(reviewData).map(g => ((g.deep && g.deep.learnings) || g.learnings || {}).followup).find(f => f && f.total) : null;
+  if (lastFu) goals.push({t: "Learnings umgesetzt", sub: LANG === "en" ? `${lastFu.hit} of ${lastFu.total} targets reached in the last game` : `${lastFu.hit} von ${lastFu.total} Zielen im letzten Game erreicht`, p: Math.round(100 * lastFu.hit / lastFu.total)});
   if (A && A.score != null) goals.push({t: "Moosi-Score 7,0", sub: `aktuell ${A.score.toFixed(1)} · Ø letzte 10 Games`, p: Math.min(100, Math.round(A.score / 7 * 100))});
   if (!goals.length) return "";
   return card("Deine Ziele", "", `<div class="goals">${goals.map(g => `<div class="goal"><div class="gpct">${g.p}<small>%</small></div>
@@ -1473,8 +1481,13 @@ function learningsCard(L, title) {
   const en = LANG === "en", T = (x, k) => (en && x[k + "_en"]) || x[k];   // learnings carry German + English text
   const item = (x, ok) => `<div class="lrn-i ${ok ? "ok" : "no"}"><span class="lrn-ic">${ok ? "✓" : "✕"}</span><div><b>${esc(T(x, "title"))}</b><p>${esc(T(x, "why"))}</p></div></div>`;
   const col = (list, ok, head, none) => `<div class="lrn-col"><h4 class="${ok ? "green" : "red"}">${head}</h4>${list.length ? list.map(x => item(x, ok)).join("") : `<p class="small muted">${none}</p>`}</div>`;
+  const fu = L.followup, fuHtml = fu && fu.items.length ? `<div class="lrn-fu"><div class="lrn-fu-h"><b>Ziele aus deinem Game davor</b>
+      <span class="lrn-fu-score ${fu.total && fu.hit / fu.total >= .5 ? "green" : "red"}">${fu.hit} ${en ? "of" : "von"} ${fu.total} ${en ? "reached" : "erreicht"}</span></div>
+      ${fu.items.map(i => `<div class="lrn-fu-i ${i.ok === true ? "ok" : i.ok === false ? "no" : "na"}"><span class="lrn-ic">${i.ok === true ? "✓" : i.ok === false ? "✕" : "–"}</span>
+        <div><b>${esc(T(i, "metric"))}: ${esc(en ? i.actual_en || i.actual : i.actual)}</b> <span class="small muted">Ziel ${esc(i.target)}</span>
+        ${i.streak >= 2 ? `<span class="lrn-streak">${i.streak}× in Folge</span>` : ""}${i.ok === null ? '<span class="small muted"> · in diesem Game nicht messbar</span>' : ""}</div></div>`).join("")}</div>` : "";
   return `<div class="card wide lrn"><div class="lrn-head"><h3>${esc(title || "Coaching zu diesem Game")}</h3>${L.timeline ? "" : '<span class="small muted">ohne Timeline – Lane-Phase und Tode nicht ausgewertet</span>'}</div>
-    <div class="lrn-grid">${col(L.good || [], true, "Was gut lief", "Nichts stach deutlich positiv heraus.")}${col(L.bad || [], false, "Was schlecht lief", "Keine klaren Schwächen in diesem Game.")}</div>
+    ${fuHtml}<div class="lrn-grid">${col(L.good || [], true, "Was gut lief", "Nichts stach deutlich positiv heraus.")}${col(L.bad || [], false, "Was schlecht lief", "Keine klaren Schwächen in diesem Game.")}</div>
     ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(T(l, "text").replace(/^(Beibehalten|Keep it up):? /, "")))}</p></div>`).join("")}</div>` : ""}</div>`;
 }
 function deepCard(g) {

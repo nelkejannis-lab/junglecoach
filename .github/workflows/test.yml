@@ -1,0 +1,21 @@
+# Runs on every push: unit tests (Python + Worker) and the click test, which opens every view of the PC app
+# in German and English in a real Chromium and fails on JS errors, broken text, untranslated English and known layout bugs.
+name: Tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: python -m pip install Pillow pytest playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Python tests incl. click test
+        run: python -m pytest -q tests
+      - name: Worker tests
+        run: node --test server/test/*.test.js

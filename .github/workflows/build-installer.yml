@@ -34,6 +34,10 @@ jobs:
       - run: python -m pip install -r requirements.txt pyinstaller
       - name: Check ffmpeg GPU capture support
         run: python -c "import imageio_ffmpeg,subprocess;e=imageio_ffmpeg.get_ffmpeg_exe();f=subprocess.run([e,'-hide_banner','-filters'],capture_output=True,text=True).stdout;c=subprocess.run([e,'-hide_banner','-encoders'],capture_output=True,text=True).stdout;print('FFMPEG', subprocess.run([e,'-version'],capture_output=True,text=True).stdout.splitlines()[0]);print('DDAGRAB', 'ddagrab' in f, 'NVENC', 'h264_nvenc' in c, 'AMF', 'h264_amf' in c, 'QSV', 'h264_qsv' in c)"
+      - name: Browser for the click test (tests/ui)
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
       - run: python -m unittest discover tests
       - run: node --test server/test/*.test.js
       - run: >

@@ -106,6 +106,40 @@ class LearningsJsTests(unittest.TestCase):
         cases.append((cases[1][0], None))
         js = consts + html[a:b] + f"\nconst C = {json.dumps(cases)};\nconsole.log(JSON.stringify(C.map(([m, t]) => gameLearnings(m, t, 'me'))));"
         out = json.loads(subprocess.run([node, "-"], input=js, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-        strip = lambda r: {**r, "good": [{k: v for k, v in x.items() if k != "s"} for x in r["good"]], "bad": [{k: v for k, v in x.items() if k != "s"} for x in r["bad"]]}
+        # the learning-loop fields (targets, metrics, version) are PC-only: the phone has no timeline history to follow up
+        loop = {"s", "check"}
+        strip = lambda r: {**{k: v for k, v in r.items() if k not in ("metrics", "v")},
+                           "good": [{k: v for k, v in x.items() if k not in loop} for x in r["good"]],
+                           "bad": [{k: v for k, v in x.items() if k not in loop} for x in r["bad"]],
+                           "lessons": [{k: v for k, v in x.items() if k != "check"} for x in r["lessons"]]}
         for (m, t), j in zip(cases, out):
             self.assertEqual(strip(learnings.game_learnings(m, t, "me")), strip(j))
+
+
+class FollowUpTests(unittest.TestCase):
+    def test_targets_of_previous_game_are_checked(self):
+        m1, t1 = build("BOTTOM", me={"deaths": 9}, deaths=(200, 400, 700, 900, 1100, 1300, 1500, 1600, 1700))
+        m2, t2 = build("BOTTOM", me={"deaths": 2}, deaths=(900, 1500))
+        l1, l2 = learnings.game_learnings(m1, t1, "me"), learnings.game_learnings(m2, t2, "me")
+        self.assertTrue(any(les["check"] for les in l1["lessons"]))
+        learnings.follow_up([{"start": 2, "role": "BOTTOM", "learnings": l2}, {"start": 1, "role": "BOTTOM", "learnings": l1}])
+        fu = l2["followup"]
+        self.assertIsNotNone(fu)
+        deaths = next(i for i in fu["items"] if i["metric"] == "Tode")
+        self.assertTrue(deaths["ok"])
+        self.assertEqual(deaths["actual"], "2")
+        self.assertTrue(deaths["target"].startswith("≤ "))
+        self.assertEqual(deaths["streak"], 1)
+        self.assertIsNone(l1.get("followup"))   # first game has nothing to follow up
+
+    def test_other_roles_are_not_mixed(self):
+        m1, t1 = build("BOTTOM", me={"deaths": 9}, deaths=(200, 400, 700, 900, 1100, 1300, 1500, 1600, 1700))
+        m2, t2 = build("UTILITY", me={"deaths": 9})
+        l1, l2 = learnings.game_learnings(m1, t1, "me"), learnings.game_learnings(m2, t2, "me")
+        learnings.follow_up([{"start": 1, "role": "BOTTOM", "learnings": l1}, {"start": 2, "role": "UTILITY", "learnings": l2}])
+        self.assertIsNone(l2.get("followup"))
+
+    def test_check_semantics(self):
+        self.assertTrue(learnings.check_ok({"m": "deaths", "op": "<=", "v": 4}, {"deaths": 4}))
+        self.assertFalse(learnings.check_ok({"m": "csm", "op": ">=", "v": 6.6}, {"csm": 5.9}))
+        self.assertIsNone(learnings.check_ok({"m": "threw", "op": "<=", "v": 0}, {"threw": None}))

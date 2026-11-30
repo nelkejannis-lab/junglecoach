@@ -245,14 +245,97 @@ def game_learnings(match, timeline, puuid):
             (f"Bei Min {T['max_def_min']} lag dein Team {dfc.replace(',', '.')} Gold hinten und hat trotzdem gewonnen.", f"Your team was {dfc} gold behind at min {T['max_def_min']} and still won."),
             ("Ruhig bleiben, wenn es schlecht läuft: auf Fehler des Gegners warten und gemeinsam auf Objectives spielen.", "Stay calm when it goes badly: wait for enemy mistakes and play for objectives together."))
 
+    # ---- measurable targets: the next game of the same role checks them (learning loop, see follow_up)
+    M = {"csm": round(csm, 2), "gd": gd if (gd is not None and opp) else None, "deaths": d,
+         "early_deaths": len(early) if T else None, "kp": round(kp, 3), "dmg": round(dmg, 3), "solo": sk, "cw": cw,
+         "vpm": round(vpm, 2), "obj": round(obj, 3), "plates": plates,
+         "invade": (ch.get("enemyJungleMonsterKills", 0) or 0) if role == "JUNGLE" else None,
+         "threw": (0 if me.get("win") else 1) if T.get("max_lead", 0) >= 3000 else None}
+    cap, nw = max(3, round(R["d10"] * mins / 10)), max(2, round(mins / 8))
+    checks = {("farm", "bad"): ("csm", ">=", round(R["csm"] * .95, 1)), ("farm", "good"): ("csm", ">=", R["csm"]),
+              ("lane", "bad"): ("gd", ">=", -300), ("lane", "good"): ("gd", ">=", 0),
+              ("surv", "bad"): ("deaths", "<=", cap), ("surv", "good"): ("deaths", "<=", 3),
+              ("early", "bad"): ("early_deaths", "<=", 0), ("kp", "bad"): ("kp", ">=", R["kp"]), ("kp", "good"): ("kp", ">=", R["kp"]),
+              ("dmg", "bad"): ("dmg", ">=", R["dmg"]), ("dmg", "good"): ("dmg", ">=", R["dmg"]), ("solo", "good"): ("solo", ">=", 1),
+              ("vis", "bad"): ("cw", ">=", nw), ("vis", "good"): ("vpm", ">=", R["vpm"]), ("cw", "bad"): ("cw", ">=", 1),
+              ("obj", "bad"): ("obj", ">=", R["obj"]), ("obj", "good"): ("obj", ">=", R["obj"]), ("plates", "good"): ("plates", ">=", 2),
+              ("invade", "good"): ("invade", ">=", 8), ("throw", "bad"): ("threw", "<=", 0)}
+    for kind, lst in (("good", good), ("bad", bad)):
+        for x in lst:
+            c = checks.get((x["key"], kind))
+            x["check"] = {"m": c[0], "op": c[1], "v": c[2]} if c else None
     good.sort(key=lambda x: -x["s"])
     bad.sort(key=lambda x: -x["s"])
     good, bad = good[:3], bad[:3]
-    lesson = lambda x, kind: {"text": x["lesson"], "text_en": x["lesson_en"], "from": x["key"], "kind": kind}
+    lesson = lambda x, kind: {"text": x["lesson"], "text_en": x["lesson_en"], "from": x["key"], "kind": kind, "check": x.get("check")}
     lessons = [lesson(b, "fix") for b in bad[:2]]
     if good:
         lessons.append(lesson(good[0], "keep"))
     for b in bad[2:]:
         if len(lessons) < 3:
             lessons.append(lesson(b, "fix"))
-    return {"v": 2, "role": role, "good": good, "bad": bad, "lessons": lessons[:3], "timeline": bool(T)}
+    return {"v": 3, "role": role, "good": good, "bad": bad, "lessons": lessons[:3], "timeline": bool(T), "metrics": M}
+
+
+# ---- learning loop: did the next game of the same role meet the targets of the game before?
+METRIC_LBL = {"csm": ("CS/Min", "CS/min"), "gd": ("Gold vs. Gegner", "Gold vs opponent"), "deaths": ("Tode", "Deaths"),
+              "early_deaths": ("Tode vor Min 10", "Deaths before min 10"), "kp": ("Kill-Beteiligung", "Kill participation"),
+              "dmg": ("Schadensanteil", "Damage share"), "solo": ("Solo-Kills", "Solo kills"), "cw": ("Control Wards", "Control wards"),
+              "vpm": ("Vision/Min", "Vision/min"), "obj": ("Objective-Schaden", "Objective damage"), "plates": ("Turm-Plates", "Turret plates"),
+              "invade": ("Monster im Gegner-Jungle", "Enemy jungle monsters"), "threw": ("Vorsprung verspielt", "Lead thrown")}
+
+
+def fmt_metric(m, v, en=False):
+    if v is None:
+        return "–"
+    if m in ("kp", "dmg", "obj"):
+        return f"{round(v * 100)}%"
+    if m == "gd":
+        return f"{int(v):+}"
+    if m == "vpm":
+        return f"{v:.2f}"
+    if m == "csm":
+        return f"{v:.1f}"
+    if m == "threw":
+        return ("yes" if v else "no") if en else ("ja" if v else "nein")
+    return str(int(v)) if float(v).is_integer() else str(v)
+
+
+def check_ok(check, metrics):
+    """True / False, or None when the next game can't measure it (e.g. no timeline, no lead to throw)."""
+    if not check or not metrics:
+        return None
+    a = metrics.get(check["m"])
+    if a is None:
+        return None
+    return a >= check["v"] if check["op"] == ">=" else a <= check["v"]
+
+
+def follow_up(entries):
+    """entries: [{"start": epoch, "role": str, "learnings": dict}], any order. For every game that has an earlier
+    game of the same role, adds learnings["followup"] = {"items": [...], "hit": n, "total": n} – the previous
+    game's lessons checked against this game – plus a streak per lesson (games in a row the target was met)."""
+    by_role = {}
+    for e in sorted((e for e in entries if e.get("learnings")), key=lambda e: e.get("start") or 0):
+        by_role.setdefault(e.get("role") or "NONE", []).append(e)
+    for games in by_role.values():
+        streak = {}   # (metric, op) -> games in a row met
+        for prev, cur in zip(games, games[1:]):
+            lp, lc = prev["learnings"], cur["learnings"]
+            items = []
+            for les in lp.get("lessons") or []:
+                c = les.get("check")
+                ok = check_ok(c, lc.get("metrics"))
+                if c is None:
+                    continue
+                key = (c["m"], c["op"])
+                streak[key] = streak.get(key, 0) + 1 if ok else 0
+                lbl = METRIC_LBL.get(c["m"], (c["m"], c["m"]))
+                items.append({"text": les.get("text"), "text_en": les.get("text_en"), "kind": les.get("kind"), "ok": ok,
+                              "metric": lbl[0], "metric_en": lbl[1], "actual": fmt_metric(c["m"], (lc.get("metrics") or {}).get(c["m"])),
+                              "actual_en": fmt_metric(c["m"], (lc.get("metrics") or {}).get(c["m"]), True),
+                              "target": ("≥ " if c["op"] == ">=" else "≤ ") + fmt_metric(c["m"], c["v"]), "streak": streak[key] if ok else 0})
+            done = [i for i in items if i["ok"] is not None]
+            lc["followup"] = {"items": items, "hit": sum(1 for i in done if i["ok"]), "total": len(done),
+                              "prev_start": prev.get("start")} if items else None
+    return entries

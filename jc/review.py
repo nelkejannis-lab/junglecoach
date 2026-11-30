@@ -210,10 +210,11 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
     ids = api.get(f"/lol/match/v5/matches/by-puuid/{puuid}/ids", {"queue": queue, "count": count})
     known = {}
     for g in (prev or {}).get("games", []):
-        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5:  # older analyses are redone once (v5: learnings)
+        lv = ((g.get("deep") or {}).get("learnings") or {"v": 3}).get("v", 0)
+        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5 and lv >= 3:  # older analyses are redone once (learning loop)
             known[g["match_id"]] = ("jg", g)
     for g in (prev or {}).get("other_games", []):
-        if g.get("match_id") and "learnings" in g:   # games from before the per-game learnings are redone once
+        if g.get("match_id") and "learnings" in g and (g["learnings"] is None or g["learnings"].get("v", 0) >= 3):   # redo once for the learning loop
             known[g["match_id"]] = ("other", g)
     games, others = [], []
     new_ids = [m for m in ids if m not in known]
@@ -262,6 +263,13 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
     newest = lambda g: -(g.get("game_start") or (g.get("deep") or {}).get("game_start") or 0)
     games.sort(key=newest)   # latest game on top
     others.sort(key=newest)
+    try:   # learning loop: each game checks the targets of the previous game of the same role
+        from .learnings import follow_up
+        entries = [{"start": g.get("game_start"), "role": "JUNGLE", "learnings": (g.get("deep") or {}).get("learnings")} for g in games]
+        entries += [{"start": g.get("game_start"), "role": g.get("role"), "learnings": g.get("learnings")} for g in others]
+        follow_up(entries)
+    except Exception:
+        pass
     return {"games": games, "other_games": others, "summary": summarize(games)}
 
 
