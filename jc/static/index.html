@@ -455,6 +455,58 @@ h1 { text-shadow:0 2px 14px rgba(0,0,0,.45); }
   background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14); color:var(--acc); }
 .tright { flex:1; justify-content:flex-end; } .topbar .tsearch { max-width:380px; }
 @media (max-width:1500px) { .mpill .mi:nth-child(3) { display:none; } }
+
+/* --- right rail like the inspo's account panel: header icons, centred profile, action tiles, feature card, friend list */
+.rail { display:flex; flex-direction:column; gap:20px; padding:26px 24px 28px; }
+.rhead { display:flex; justify-content:space-between; }
+.gib { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; position:relative; cursor:pointer; color:rgba(255,255,255,.9);
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); transition:transform .2s, background .2s; }
+.gib:hover { background:rgba(255,255,255,.18); transform:scale(1.06); }
+.gib .ndot { position:absolute; top:8px; right:9px; width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); animation:pulse 2.4s infinite; }
+.rme { display:flex; flex-direction:column; align-items:center; text-align:center; margin-top:-6px; }
+.rav { width:76px; height:76px; padding:3px; border-radius:50%; background:linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,255,255,.08)); box-shadow:0 8px 24px rgba(0,0,0,.5); }
+.rav > * { width:100% !important; height:100% !important; border-radius:50% !important; overflow:hidden; display:block; object-fit:cover; }
+.rav img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.rtag { font-size:12px; color:var(--sec); margin-top:10px; } .rme h3 { margin:2px 0 0; font-size:18px; letter-spacing:-.3px; }
+.racts { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.ract { display:flex; flex-direction:column; align-items:center; gap:7px; border:0; background:none; color:#fff; font:inherit; cursor:pointer; padding:0; }
+.ract span { width:52px; height:52px; border-radius:17px; display:grid; place-items:center; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.14); transition:all .22s cubic-bezier(.4,0,.2,1); }
+.ract small { font-size:11px; color:#a4a8b7; font-weight:600; white-space:nowrap; }
+.ract:hover span { background:rgba(255,255,255,.18); border-color:rgba(255,255,255,.3); transform:translateY(-3px); box-shadow:0 8px 18px rgba(0,0,0,.35), inset 0 1px 1px rgba(255,255,255,.2); }
+.ract:hover small { color:#fff; }
+.mcard-wrap { position:relative; margin:2px 0 6px; }
+.mcard-under { position:absolute; left:16px; right:16px; bottom:-7px; height:24px; border-radius:16px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.14); }
+.mcard { position:relative; min-height:150px; padding:16px 18px; border-radius:20px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between;
+  background:radial-gradient(120% 90% at 0% 0%,rgba(45,212,191,.75),transparent 55%), radial-gradient(110% 100% at 100% 100%,rgba(129,140,248,.85),transparent 60%),
+    radial-gradient(60% 60% at 70% 20%,rgba(192,132,252,.5),transparent 70%), #0d1424;
+  border:1px solid rgba(255,255,255,.22); box-shadow:0 18px 36px -6px rgba(0,0,0,.65), 0 8px 22px -4px rgba(45,212,191,.3), inset 0 1px 1px rgba(255,255,255,.35); }
+.mcard::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.35;
+  background:repeating-linear-gradient(115deg,rgba(255,255,255,.12) 0 1px,transparent 1px 9px); mix-blend-mode:overlay; }
+.mcard::after { content:""; position:absolute; top:-60%; left:-40%; width:60%; height:220%; transform:rotate(25deg); pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent); animation:cardShine 6s 1.5s ease-in-out infinite; }
+@keyframes cardShine { 0%,60% { left:-60%; } 100% { left:140%; } }
+.mtop { display:flex; justify-content:space-between; align-items:center; position:relative; z-index:1; }
+.mlogo { font-style:italic; font-weight:900; letter-spacing:.8px; font-size:15px; text-shadow:0 2px 6px rgba(0,0,0,.5); }
+.mmood { font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:99px; background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.25); max-width:60%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mbody { display:flex; align-items:flex-end; gap:8px; position:relative; z-index:1; }
+.mbody p { margin:0; font-size:13px; font-weight:600; line-height:1.4; text-shadow:0 1px 4px rgba(0,0,0,.55); flex:1; }
+.mbody .moosi { flex:none; margin:0 -6px -8px 0; filter:drop-shadow(0 6px 12px rgba(0,0,0,.45)); }
+.rfr { display:flex; flex-direction:column; gap:10px; } .rfr h4 { margin:0; font-size:15px; display:flex; align-items:baseline; } .rfr h4 .cnt { margin-left:auto; font-size:11px; color:var(--sec); font-weight:700; }
+.fitem { display:flex; align-items:center; gap:12px; padding:11px 13px; border-radius:16px; cursor:pointer; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.1); transition:background .2s, transform .2s; }
+.fitem:hover { background:rgba(255,255,255,.11); transform:translateX(-2px); } .fitem.empty { cursor:default; }
+.fav { position:relative; width:40px; height:40px; flex:none; } .fav > :first-child { width:40px !important; height:40px !important; border-radius:50% !important; overflow:hidden; border:1px solid rgba(255,255,255,.2); }
+.fav i { position:absolute; right:-1px; bottom:-1px; width:11px; height:11px; border-radius:50%; background:#4b5366; border:2px solid #121a2a; }
+.fav i.online { background:var(--green); } .fav i.ingame { background:var(--acc); box-shadow:0 0 8px var(--acc); } .fav i.away { background:var(--orange); }
+.fdet { min-width:0; display:flex; flex-direction:column; } .fdet b { font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fdet small { font-size:11px; color:var(--sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fbadge { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:3px; flex:none; } .fbadge small { font-size:10px; color:var(--sec); }
+.bdg { font-size:11px; font-weight:800; padding:3px 9px; border-radius:11px; background:rgba(129,140,248,.18); border:1px solid rgba(129,140,248,.38); color:#c7cdfd; white-space:nowrap; }
+.bdg.live { background:rgba(45,212,191,.18); border-color:rgba(45,212,191,.45); color:var(--acc); }
+.seeall { display:flex; justify-content:space-between; align-items:center; padding:13px 15px; border-radius:14px; cursor:pointer; font:inherit; font-size:12.5px; color:#c0c3d2;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); transition:background .2s, color .2s; }
+.seeall:hover { background:rgba(255,255,255,.12); color:#fff; } .seeall svg { transition:transform .2s; } .seeall:hover svg { transform:translateX(3px); }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style></head>
 <body>
@@ -543,6 +595,10 @@ function go(v) {
 
 // ------------------------------------------------------------ v1.5: icons, Moosi, rail, friends
 const ICON = {
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   coach: '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 1.9 1.9.8-1.9.8L19 20.4l-.8-1.9-1.9-.8 1.9-.8z"/>',
   live: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 11v3M6 12.5h3"/><circle cx="15.5" cy="11.5" r=".9"/><circle cx="17.5" cy="13.7" r=".9"/>',
   select: '<path d="M4 4l9 9M4 4h4M4 4v4"/><path d="M20 4l-9 9M20 4h-4M20 4v4"/><path d="M7 17l-3 3M17 17l3 3M9.5 15.5l-2 2M14.5 15.5l2 2"/>',
@@ -617,18 +673,30 @@ function moosiSays() {
 function railHtml() {
   const cfg = cfgData || {}, fl = (friendsData || {}).friends || [], [t, txt, mood] = moosiSays();
   const main = (cfg.champion_pool || [])[0];
-  const online = fl.filter(f => ["online", "ingame"].includes((f.presence || {}).status)).length;
+  const st = f => (f.presence || {}).status || "";
+  const online = fl.filter(f => ["online", "ingame"].includes(st(f))).length, ingame = fl.some(f => st(f) === "ingame");
   const mp = (myProf || {}).profile || {};
-  return `<div class="rcard"><div class="me">${avatarHtml(mp.avatar, 44, main)}<div style="min-width:0"><b>${esc(mp.name || cfg.riot_id || "Kein Account")}</b>
-      <small>${esc(ROLE_DE[cfg.main_role] || cfg.main_role || "Rolle wählen")}${main ? " · Main " + esc(main) : ""}</small></div></div></div>
-    <div class="rcard moosi-card">${moosi(mood, 78)}<div class="bubble"><b>${esc(t)}</b>${esc(txt)}</div></div>
-    <div class="rcard"><h4>${svgIcon("friends", 17)} Freunde <span class="cnt">${online} online · ${fl.length}</span></h4>
-      <div style="margin-top:8px">${fl.slice(0, 8).map(f => `<div class="fr" onclick='openFriend(${JSON.stringify(f.riot_id)})'>
-        <div class="av">${f.jc && f.jc.avatar ? avatarHtml(f.jc.avatar, 40) : f.top && f.top[0] ? cImg(f.top[0], 40, 12) : profIcon(f.icon)}<i class="${(f.presence || {}).status || ""}"></i></div>
-        <div style="min-width:0"><div class="nm">${esc((f.jc && f.jc.name) || f.riot_id.split("#")[0])}${f.jc && f.jc.role ? ` <span class="rolechip">${esc(ROLE_DE[f.jc.role] || f.jc.role)}</span>` : ""}</div><div class="sub">${playingTxt(f) || esc(PRES[(f.presence || {}).status] || "–") + (f.role ? " · " + esc(f.role) : "")}</div></div>
-        <div class="rk">${f.rank ? rankTxt(f.rank).replace(/ · .*/, "") : f.loading ? '<span class="muted">…</span>' : ""}</div></div>`).join("")
-        || '<p class="small muted" style="margin:6px 4px">Noch keine Freunde gespeichert.</p>'}</div>
-      <div class="addf"><input id="rail-add" placeholder="Name#TAG" onkeydown="if(event.key==='Enter')addFriend(this.value)"><button class="btn sec" onclick="addFriend($('#rail-add').value)">+</button></div></div>`;
+  const own = !profQuery && profData && !profData.error ? profData : null, solo = own && own.ranks && own.ranks.solo;
+  const tag = solo ? rankTxt(solo) : esc(ROLE_DE[cfg.main_role] || cfg.main_role || "Rolle wählen") + (main ? " · Main " + esc(main) : "");
+  const order = {ingame: 0, online: 1, away: 2};
+  const list = fl.slice().sort((a, b) => (order[st(a)] ?? 3) - (order[st(b)] ?? 3)).slice(0, 5);
+  const act = (v, ic, lbl) => `<button class="ract" onclick="go('${v}')"><span>${svgIcon(ic, 19)}</span><small>${lbl}</small></button>`;
+  return `<div class="rhead"><button class="gib" title="Freunde" onclick="go('friends')">${svgIcon("bell", 17)}${ingame ? '<i class="ndot"></i>' : ""}</button>
+      <button class="gib" title="Einstellungen" onclick="go('settings')">${svgIcon("more", 17)}</button></div>
+    <div class="rme"><div class="rav">${avatarHtml(mp.avatar, 64, main)}</div><span class="rtag">${tag}</span><h3>${esc(mp.name || (cfg.riot_id || "Kein Account").split("#")[0])}</h3></div>
+    <div class="racts">${act("coach", "coach", "Coach")}${act("select", "select", "Champ Select")}${act("analyse", "analyse", "Analyse")}${act("friends", "plus", "Freund +")}</div>
+    <div class="mcard-wrap"><div class="mcard-under"></div><div class="mcard">
+      <div class="mtop"><span class="mlogo">MOOSI</span><span class="mmood">${esc(t)}</span></div>
+      <div class="mbody"><p>${esc(txt)}</p>${moosi(mood, 74)}</div></div></div>
+    <div class="rfr"><h4>Freunde <span class="cnt">${online} online · ${fl.length}</span></h4>
+      ${list.map(f => { const s2 = st(f), sub = playingTxt(f) || esc(PRES[s2] || "Offline");
+        return `<div class="fitem" onclick='openFriend(${JSON.stringify(f.riot_id)})'>
+        <div class="fav">${f.jc && f.jc.avatar ? avatarHtml(f.jc.avatar, 40) : f.top && f.top[0] ? cImg(f.top[0], 40, 20) : profIcon(f.icon)}<i class="${s2}"></i></div>
+        <div class="fdet"><b>${esc((f.jc && f.jc.name) || f.riot_id.split("#")[0])}</b><small>${sub}</small></div>
+        <div class="fbadge">${s2 === "ingame" ? '<span class="bdg live">Im Spiel</span>' : f.rank ? `<span class="bdg">${rankTxt(f.rank).replace(/ · .*/, "")}</span>` : f.loading ? '<span class="muted">…</span>' : ""}
+          ${f.rank && f.rank.lp != null && s2 !== "ingame" ? `<small>${f.rank.lp} LP</small>` : ""}</div></div>`; }).join("")
+        || '<div class="fitem empty"><small>Noch keine Freunde – füge welche mit ihrer Riot ID hinzu.</small></div>'}
+      <button class="seeall" onclick="go('friends')"><span>${fl.length ? "Alle Freunde ansehen" : "Freund hinzufügen"}</span>${svgIcon("arrow", 15)}</button></div>`;
 }
 function renderRail() {
   const r = $("#rail"); if (!r || getComputedStyle(r).display === "none") return;
