@@ -308,7 +308,7 @@
   .pa-top { display:grid; grid-template-columns: 180px minmax(260px, 1fr) 250px; gap:28px; align-items:start; }
   .pa-score { text-align:center; } .pa-score .ring { margin:0 auto; }
   .pa-mini { display:grid; gap:8px; margin-top:14px; } .pa-mini b { font-size:18px; display:block; } .pa-mini span { font-size:12px; color:var(--sec); }
-  .sk { display:grid; grid-template-columns: 96px 1fr 38px; gap:12px; align-items:center; padding:8px 0; }
+  .sk { display:grid; grid-template-columns: 96px 1fr 38px 62px; gap:12px; align-items:center; padding:8px 0; } .sk .dchip { margin-left:0; justify-self:start; }
   .skl b { display:block; font-size:14px; } .skl span { font-size:11.5px; }
   .skt { height:8px; border-radius:5px; background:rgba(255,255,255,.06); overflow:hidden; } .skt i { display:block; height:100%; border-radius:5px; }
   .skv { text-align:right; font-size:16px; }
@@ -567,6 +567,46 @@ nav#nav button.act .ic { color:var(--acc); }
 textarea.f, textarea { background:rgba(255,255,255,.06); color:var(--txt); border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:10px 12px; }
 textarea::placeholder { color:var(--sec); }
 .card .btn.sec { white-space:nowrap; flex:none; }
+/* game window (match modal): a blurred panel would trap position:fixed children -> drop the blur while it is open */
+body:has(.mmodal) .shell > main { backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto; z-index:60; }
+.mmodal > .card { background:rgba(13,18,30,.97); border:1px solid rgba(255,255,255,.14); box-shadow:0 30px 80px -10px rgba(0,0,0,.8); }
+.phead { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; flex-wrap:wrap; margin-bottom:6px; }
+.phl { flex:1 1 320px; min-width:0; } .phl .subtitle { max-width:640px; }
+.pcap { display:flex; align-items:stretch; flex:none; padding:6px; gap:4px; border-radius:20px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.15);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.14); margin-top:6px; animation:rise .6s .1s cubic-bezier(.2,.8,.2,1) both; }
+.pci { padding:6px 14px; border-radius:14px; display:flex; flex-direction:column; justify-content:center; min-width:92px; }
+.pci + .pci { border-left:1px solid rgba(255,255,255,.1); border-radius:0; }
+.pci small { font-size:11px; color:var(--sec); white-space:nowrap; } .pci b { font-size:15px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; max-width:200px; overflow:hidden; text-overflow:ellipsis; }
+.sc-card { position:relative; overflow:hidden; }
+.sc-glow { position:absolute; width:60%; height:120%; left:20%; top:-30%; background:radial-gradient(circle,rgba(45,212,191,.16),transparent 65%); pointer-events:none; }
+.sc-top { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; position:relative; } .sc-top h3 { margin:0; }
+.sc-legs { display:flex; gap:6px; flex-wrap:wrap; }
+.sc-leg { display:flex; align-items:center; gap:7px; padding:6px 11px; border-radius:999px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; color:var(--txt);
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); transition:opacity .2s, background .2s; }
+.sc-leg:hover { background:rgba(255,255,255,.12); } .sc-leg.off { opacity:.4; }
+.sc-leg i { width:9px; height:9px; border-radius:50%; } .sc-leg i.c1 { background:#2dd4bf; } .sc-leg i.c2 { background:#818cf8; } .sc-leg i.c3 { background:none; border:2px dashed rgba(255,255,255,.6); width:7px; height:7px; }
+.sc-wrap { position:relative; margin-top:14px; } .sc-svg { width:100%; height:230px; display:block; cursor:crosshair; overflow:visible; }
+.sc-grid { stroke:rgba(255,255,255,.06); } .sc-ax { fill:var(--sec); font-size:11px; } .sc-ax.on { fill:#fff; font-weight:800; }
+.sc-ref { stroke:rgba(255,255,255,.35); stroke-dasharray:5 6; }
+.sc-line { fill:none; stroke:url(#scLine); stroke-width:3; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:0; }
+.sc-line-glow { fill:none; stroke:#2dd4bf; stroke-width:6; opacity:.35; }
+.sc-avg { fill:none; stroke:#818cf8; stroke-width:2; stroke-dasharray:1; opacity:.85; }
+#main.enter .sc-line, #main.enter .sc-avg { animation:scDraw 1.3s .2s cubic-bezier(.4,0,.2,1) both; }
+@keyframes scDraw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+.sc-cursor { stroke:rgba(255,255,255,.25); stroke-dasharray:3 4; }
+.sc-halo { fill:rgba(45,212,191,.18); } .sc-dot { stroke:#0b1120; stroke-width:2.5; } .sc-dot.w { fill:#34d399; } .sc-dot.l { fill:#fb7185; }
+.sc-bubble { position:absolute; transform:translate(-50%,-100%); display:flex; align-items:center; gap:8px; padding:6px 11px 6px 6px; border-radius:14px; pointer-events:none;
+  background:rgba(15,21,34,.92); border:1px solid rgba(255,255,255,.16); box-shadow:0 10px 24px -8px rgba(0,0,0,.6); white-space:nowrap; transition:left .18s cubic-bezier(.4,0,.2,1), top .18s; }
+.sc-bubble b { font-size:15px; display:block; line-height:1.1; } .sc-bubble small { font-size:10.5px; font-weight:700; }
+.dchip { margin-left:8px; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:99px; background:rgba(255,255,255,.07); color:var(--sec); white-space:nowrap; }
+.dchip.up { background:rgba(52,211,153,.14); color:var(--green); } .dchip.down { background:rgba(251,113,133,.14); color:var(--red); }
+.goals { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:22px; }
+.goal { display:flex; flex-direction:column; gap:6px; } .goal b { font-size:14px; }
+.gpct { font-size:34px; font-weight:900; letter-spacing:-1px; line-height:1; } .gpct small { font-size:16px; color:var(--sec); margin-left:2px; }
+.gbar { height:7px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; margin:4px 0 6px; }
+.gbar i { display:block; height:100%; border-radius:99px; background:var(--grad); transform-origin:left; }
+#main.enter .gbar i { animation:grow 1s .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes grow { from { transform:scaleX(0); } }
 /* one style for every secondary action */
 .seeall { justify-content:center; gap:8px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); color:var(--txt); font-weight:700; padding:11px 16px; }
 /* visible keyboard focus everywhere */
@@ -660,7 +700,34 @@ const scoreCol = s => s >= 65 ? "var(--green)" : s >= 50 ? "var(--orange)" : "va
 const card = (title, hint, body, wide) => `<div class="card${wide ? " wide" : ""}">${title ? `<h3>${esc(title)}</h3>` : ""}${hint ? `<p class="hint">${hint}</p>` : ""}${body}</div>`;
 const empty = (ico, t, d) => `<div class="empty"><div class="ico">${ico}</div><b>${esc(t)}</b>${d}</div>`;
 const list = (arr, f) => arr && arr.length ? `<ul class="clean">${arr.map((x, i) => f(x, i)).join("")}</ul>` : '<span class="muted small">Noch keine Daten.</span>';
-const page = (title, sub, body) => `<h1 class="title">${esc(title)}</h1><p class="subtitle">${sub}</p><div class="grid">${body}</div>`;
+// page header like the design file: title left, a capsule with 3 values of THIS page on the right
+function pageMetrics() {
+  const own = !profQuery && profData && !profData.error ? profData : null;
+  let A = null;
+  try { A = own ? playerAnalysis(anRows()) : null; } catch (e) { A = null; }
+  const solo = own && own.ranks && own.ranks.solo, fl = (friendsData || {}).friends || [], st = f => (f.presence || {}).status;
+  const m = (l, v, cls = "") => ({l, v: v == null || v === "" ? "–" : v, cls});
+  const sc = A && A.score != null ? A.score.toFixed(1) + " /10" : null;
+  const wr = A ? m(`Winrate · ${A.n}`, A.wr + "%", A.wr >= 50 ? "green" : "red") : m("Winrate", null);
+  const rank = solo ? rankPlain(solo) : (own ? "Unranked" : null);
+  switch (view) {
+    case "coach": return [m("Moosi-Score", sc), m("Trend · letzte 5", A && A.trend != null ? (A.trend >= 0 ? "+" : "") + A.trend.toFixed(1) : null, A && A.trend != null ? (A.trend >= 0 ? "green" : "red") : ""),
+      m("Trainingsfokus", A && A.weaknesses[0] ? A.weaknesses[0].label : null)];
+    case "analyse": return [m("Geprüfte Games", reviewData ? anAll(reviewData).length : 0), wr, m("Moosi-Score", sc)];
+    case "profile": case "ranked": return [m("Rang", rank), m("LP", solo && solo.lp != null ? solo.lp : null), wr];
+    case "friends": return [m("Online", fl.filter(f => ["online", "ingame"].includes(st(f))).length, "green"), m("Im Spiel", fl.filter(f => st(f) === "ingame").length), m("Freunde", fl.length)];
+    case "select": { const pool = (cfgData || {}).champion_pool || [], br = {auto: "mein Rang", all: "alle Elos", low: "Iron–Silver", mid: "Gold–Platin", high: "Emerald–Diamond", apex: "Master+"};
+      return [m("Main", pool[0]), m("Ausweich-Picks", pool.slice(1, 3).join(", ")), m("Statistik aus", br[(cfgData || {}).meta_bracket || "auto"] || "mein Rang")]; }
+    case "settings": return [m("Version", (updateInfo || {}).current), m("Konto", accData && accData.logged_in ? "angemeldet" : "nicht angemeldet", accData && accData.logged_in ? "green" : ""),
+      m("Ping-Erinnerung", ovData && ovData.remind ? (LANG === "en" ? "on" : "an") : (LANG === "en" ? "off" : "aus"))];
+    default: return null;
+  }
+}
+const page = (title, sub, body) => {
+  const mx = pageMetrics();
+  const cap = mx ? `<div class="pcap">${mx.map(x => `<div class="pci"><small>${esc(x.l)}</small><b class="${x.cls}">${esc(String(x.v))}</b></div>`).join("")}</div>` : "";
+  return `<div class="phead"><div class="phl"><h1 class="title">${esc(title)}</h1><p class="subtitle">${sub}</p></div>${cap}</div><div class="grid">${body}</div>`;
+};
 const BADGE = {Meta: "meta", Geheimtipp: "gem", Matchup: "mu", "Team-Fit": "team", "Meta + Sim": "meta", Sim: "mu", Theorie: "team", gekauft: ""};
 const badge = b => b ? `<span class="badge ${BADGE[b] || ""}">${esc(b)}</span>` : "";
 
@@ -789,16 +856,7 @@ function topRight() {
   const ph = state.live ? "InGame" : state.phase || "…";
   const label = {InGame: "Im Spiel", ChampSelect: "Champ Select", Lobby: "Lobby", None: "Client bereit", Matchmaking: "Suche läuft", ReadyCheck: "Match gefunden", EndOfGame: "Spielende"}[ph] || ph;
   const on = !/nicht gefunden|Startet|…/.test(ph);
-  // header metrics capsule (like the inspo's balance pill): own rank · Moosi-Score · win rate
-  let mx = "";
-  try {
-    const own = !profQuery && profData && !profData.error ? profData : null, A = own ? playerAnalysis(anRows()) : null, solo = own && own.ranks && own.ranks.solo;
-    if (A || solo) mx = `<div class="mpill">
-      <div class="mi"><span class="mic">${svgIcon("ranked", 15)}</span><div><small>Rang</small><b>${solo ? rankTxt(solo) : "Unranked"}</b></div></div>
-      ${A && view !== "analyse" ? `<div class="mi"><span class="mic">${svgIcon("coach", 15)}</span><div><small>Moosi-Score</small><b>${A.score != null ? A.score.toFixed(1) : "–"}<span class="muted"> /10</span></b></div></div>` : ""}
-      ${A ? `<div class="mi"><span class="mic">${svgIcon("analyse", 15)}</span><div><small>Winrate · ${A.n}</small><b class="${A.wr >= 50 ? "green" : "red"}">${A.wr}%</b></div></div>` : ""}</div>`;
-  } catch (e) { mx = ""; }
-  return `${mx}${state.recording ? '<div class="tpill rec"><span class="dot rec"></span>REC</div>' : ""}
+  return `${state.recording ? '<div class="tpill rec"><span class="dot rec"></span>REC</div>' : ""}
     <div class="tpill"><span class="dot ${on ? "on" : ""}"></span>${esc(label)}</div>
     <button class="tpill click" style="color:var(--txt);font:inherit;font-weight:700" onclick="go('friends')">${svgIcon("friends", 17)} ${((friendsData || {}).friends || []).length}</button>`;
 }
@@ -824,7 +882,7 @@ function renderFriends() {
             <div class="stat"><b>${f.recent && f.recent.kda != null ? f.recent.kda : "–"}</b><span>KDA</span></div><div class="stat"><b style="color:${(f.recent || {}).score != null ? paCol(f.recent.score) : "inherit"}">${(f.recent || {}).score != null ? f.recent.score.toFixed(1) : "–"}</b><span>Moosi-Score</span></div></div>
           <div style="display:flex;gap:4px;margin-top:12px">${(f.top || []).map(c => cImg(c, 30, 9)).join("")}<span class="muted small" style="margin-left:auto;align-self:center">${esc(f.role || "")}</span></div></div></div>`; }).join("")}</div></div>`
     : card("", "", empty(moosi("happy", 90), "Noch keine Freunde", "Füge Freunde mit ihrer Riot ID hinzu – oder direkt aus deiner Client-Freundesliste oben."), true);
-  return `<h1 class="title">Deine <span class="g">Freunde</span></h1><p class="subtitle">Stats, Rang und Online-Status – und Moosi analysiert jeden Freund genauso wie dich.</p><div class="grid">${friendsRanking(fl)}${cards}${add}</div>`;
+  return page("Deine Freunde", "Stats, Rang und Online-Status – und Moosi analysiert jeden Freund genauso wie dich.", `${friendsRanking(fl)}${cards}${add}`);
 }
 // ranking like in the mobile app: you + friends, sortable
 let frSort = "rank";
@@ -1334,6 +1392,70 @@ function sessionsCards() {
   return sessions.map(se => card(`Clips · ${se.champion || "Game"}`, new Date(se.start_wall * 1000).toLocaleString("de-DE") +
     ` · ${(se.clips || []).filter(c => (c.kind || "mistake") === "mistake").length} Fehler · ${(se.clips || []).filter(c => c.kind === "review").length} Prüfen · ${(se.clips || []).filter(c => c.kind === "highlight").length} Highlights`, clipPlayer(se.id, se.clips), true)).join("");
 }
+const rankPlain = r => rankTxt(r).replace(/<[^>]+>/g, "").split(" · ")[0];   // rankTxt returns HTML
+// trend chip like the design file's "+5.6%" pills (last 10 games vs the 10 before)
+const dChip = d => d == null || Math.abs(d) < .1 ? `<span class="dchip">±0</span>` : `<span class="dchip ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(1)}</span>`;
+// goals card (design file "Goals 78% / 97%"): progress towards your own next steps
+function goalsCard() {
+  const own = !profQuery && profData && !profData.error ? profData : null;
+  if (!own) return "";
+  let A = null; try { A = playerAnalysis(anRows()); } catch (e) { A = null; }
+  const solo = own.ranks && own.ranks.solo, goals = [];
+  const w = A && A.weaknesses[0];
+  if (w) goals.push({t: `Trainingsfokus: ${w.label}`, sub: `${w.v.toFixed(1)} von 5,5 Richtwert`, p: Math.min(100, Math.round(w.v / 5.5 * 100))});
+  if (solo && solo.lp != null && !["MASTER", "GRANDMASTER", "CHALLENGER"].includes(solo.tier)) goals.push({t: "Nächste Division", sub: `${rankPlain(solo)} · ${solo.lp} von 100 LP`, p: Math.min(100, solo.lp)});
+  if (A && A.score != null) goals.push({t: "Moosi-Score 7,0", sub: `aktuell ${A.score.toFixed(1)} · Ø letzte 10 Games`, p: Math.min(100, Math.round(A.score / 7 * 100))});
+  if (!goals.length) return "";
+  return card("Deine Ziele", "", `<div class="goals">${goals.map(g => `<div class="goal"><div class="gpct">${g.p}<small>%</small></div>
+    <div class="gbar"><i style="width:${g.p}%"></i></div><b>${esc(g.t)}</b><span class="small muted">${esc(g.sub)}</span></div>`).join("")}</div>`, true);
+}
+// ---- score trend chart (style of the design file's "Statistic" card): smooth curve, glowing point + bubble, legend pills
+let scHide = {}, scSel = null;
+function scSmooth(pts) {   // Catmull-Rom -> cubic Bezier
+  if (pts.length < 2) return "";
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+function scoreChartCard(rows) {
+  const g = rows.filter(r => r.score != null).slice().sort((a, b) => gStart(a) - gStart(b)).slice(-20);
+  if (g.length < 3) return "";
+  const W = 760, H = 230, L = 34, R = 16, T = 18, B = 34, x = i => L + i * (W - L - R) / (g.length - 1), y = v => T + (10 - v) * (H - T - B) / 9;
+  const pts = g.map((r, i) => [x(i), y(Math.max(1, Math.min(10, r.score)))]);
+  const avg = g.map((_, i) => { const w = g.slice(Math.max(0, i - 4), i + 1); return w.reduce((t, r) => t + r.score, 0) / w.length; });
+  const apts = avg.map((v, i) => [x(i), y(v)]);
+  const sel = scSel == null || scSel >= g.length ? g.length - 1 : scSel, sp = pts[sel], sg = g[sel];
+  const line = scSmooth(pts), area = line + ` L${x(g.length - 1)},${H - B} L${x(0)},${H - B} Z`;
+  const leg = (k, cls, label) => `<button class="sc-leg ${scHide[k] ? "off" : ""}" onclick="scHide.${k}=!scHide.${k};render()"><i class="${cls}"></i>${label}</button>`;
+  const grid = [2, 4, 6, 8, 10].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="sc-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="sc-ax" text-anchor="end">${v}</text>`).join("");
+  const labels = g.map((r, i) => (i % Math.ceil(g.length / 7) === 0 || i === g.length - 1) ? `<text x="${x(i)}" y="${H - 10}" class="sc-ax ${i === sel ? "on" : ""}" text-anchor="middle">${i === g.length - 1 ? (LANG === "en" ? "last" : "letztes") : "#" + (i + 1)}</text>` : "").join("");
+  const bx = Math.max(L + 40, Math.min(W - R - 40, sp[0]));
+  return `<div class="card wide sc-card"><div class="sc-glow"></div>
+    <div class="sc-top"><div><h3>Score-Verlauf</h3><p class="small muted" style="margin:2px 0 0">Deine letzten ${g.length} Games · 1–10</p></div>
+      <div class="sc-legs">${leg("score", "c1", "Game-Score")}${leg("avg", "c2", "Ø 5 Games")}${leg("ref", "c3", "Richtwert 5,5")}</div></div>
+    <div class="sc-wrap"><svg class="sc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" onmousemove="scHover(event, ${g.length}, ${L}, ${W - R})" onmouseleave="scSel=null;render()">
+      <defs><linearGradient id="scLine" x1="0" x2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#818cf8"/></linearGradient>
+        <linearGradient id="scArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".28"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>
+        <filter id="scBlur"><feGaussianBlur stdDeviation="5"/></filter></defs>
+      ${grid}
+      ${scHide.ref ? "" : `<line x1="${L}" x2="${W - R}" y1="${y(5.5)}" y2="${y(5.5)}" class="sc-ref"/>`}
+      ${scHide.score ? "" : `<path d="${area}" fill="url(#scArea)"/><path d="${line}" class="sc-line-glow" filter="url(#scBlur)"/><path d="${line}" class="sc-line" pathLength="1"/>`}
+      ${scHide.avg ? "" : `<path d="${scSmooth(apts)}" class="sc-avg" pathLength="1"/>`}
+      <line x1="${sp[0]}" x2="${sp[0]}" y1="${T}" y2="${H - B}" class="sc-cursor"/>
+      ${scHide.score ? "" : `<circle cx="${sp[0]}" cy="${sp[1]}" r="11" class="sc-halo"/><circle cx="${sp[0]}" cy="${sp[1]}" r="5" class="sc-dot ${sg.win ? "w" : "l"}"/>`}
+      ${labels}
+    </svg>
+    <div class="sc-bubble" style="left:${(bx / W * 100).toFixed(2)}%;top:${((sp[1] - 16) / H * 100).toFixed(2)}%">
+      ${cImg(sg.champion || sg.name, 22, 11)}<div><b>${sg.score.toFixed(1)}</b><small class="${sg.win ? "green" : "red"}">${sg.win ? (LANG === "en" ? "Win" : "Sieg") : (LANG === "en" ? "Loss" : "Niederlage")} · ${esc(sg.champion || sg.name || "")}</small></div></div></div></div>`;
+}
+function scHover(e, n, l, r) {
+  const sv = e.currentTarget, bb = sv.getBoundingClientRect(), vx = (e.clientX - bb.left) / bb.width * sv.viewBox.baseVal.width;
+  const i = Math.max(0, Math.min(n - 1, Math.round((vx - l) / ((r - l) / (n - 1)))));
+  if (i !== scSel) { scSel = i; render(); }
+}
 // per-game coaching: top 3 good / top 3 bad (with the reason) + learnings for the next game (jc/learnings.py)
 // game stats for analysed games of other roles (the jungle ones show them inside deepCard)
 function gameStatsCard(g) {
@@ -1353,7 +1475,7 @@ function learningsCard(L, title) {
   const col = (list, ok, head, none) => `<div class="lrn-col"><h4 class="${ok ? "green" : "red"}">${head}</h4>${list.length ? list.map(x => item(x, ok)).join("") : `<p class="small muted">${none}</p>`}</div>`;
   return `<div class="card wide lrn"><div class="lrn-head"><h3>${esc(title || "Coaching zu diesem Game")}</h3>${L.timeline ? "" : '<span class="small muted">ohne Timeline – Lane-Phase und Tode nicht ausgewertet</span>'}</div>
     <div class="lrn-grid">${col(L.good || [], true, "Was gut lief", "Nichts stach deutlich positiv heraus.")}${col(L.bad || [], false, "Was schlecht lief", "Keine klaren Schwächen in diesem Game.")}</div>
-    ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc(T(l, "text").replace(/^(Beibehalten|Keep it up): /, ""))}</p></div>`).join("")}</div>` : ""}</div>`;
+    ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(T(l, "text").replace(/^(Beibehalten|Keep it up):? /, "")))}</p></div>`).join("")}</div>` : ""}</div>`;
 }
 function deepCard(g) {
   const D = g.deep, clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 6);
@@ -1467,6 +1589,7 @@ function playerAnalysis(rows) {
         return before && {label:skill.label, delta:skill.v-before.v};
       }).filter(Boolean).sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta));
       result.change = changes[0];
+      result.deltas = Object.fromEntries(recent.skills.map(sk => { const b = prior.skills.find(x => x.k === sk.k); return [sk.k, b ? sk.v - b.v : null]; }));
     }
   }
   return result;
@@ -1562,7 +1685,7 @@ function analysisRadar(A,tier){
 }
 function playerHero(A, opts = {}) {
   const sk = A.skills.map(x => `<div class="sk" title="${esc(x.what)}"><div class="skl"><b>${esc(x.label)}</b></div>
-      <div class="skt"><i style="width:${x.v * 10}%;background:${paCol(x.v)}"></i></div><b class="skv" style="color:${paCol(x.v)}">${x.v.toFixed(1)}</b></div>`).join("");
+      <div class="skt"><i style="width:${x.v * 10}%;background:${paCol(x.v)}"></i></div><b class="skv" style="color:${paCol(x.v)}">${x.v.toFixed(1)}</b>${dChip((A.deltas || {})[x.k])}</div>`).join("");
   const tr = A.trend == null ? "" : `<span class="${A.trend >= 0 ? "green" : "red"}">${A.trend >= 0 ? "▲" : "▼"} ${Math.abs(A.trend).toFixed(1)} letzte 5</span>`;
   return `<div class="card wide pa">
     <div class="pa-top">
@@ -1615,7 +1738,7 @@ function renderAnalyse() {
     }
   } else if (anTab === "deaths") h += r ? deathCompareCard(r.games) || card("", "", empty("💀", "Keine Todesdaten", "Lass deine Games prüfen."), true) : card("", "", empty("💀", "Noch keine Games geprüft", ""), true);
   else h += sessionsCards();
-  h += hero;   // the long-term player analysis comes after the per-game coaching (most visits are about the last game)
+  h += scoreChartCard(anRows()) + hero;   // the long-term view comes after the per-game coaching (most visits are about the last game)
   return page("Analyse", "Deine Spieler-Analyse wie bei op.gg & Mobalytics – plus Deep-Analyse jedes Games mit Fehlern und Clips.", h);
 }
 
@@ -1717,7 +1840,7 @@ function renderCoach() {
       <div><div class="big">Analysiere deine Games …</div><p class="muted">${rs.done || 0} von ${rs.total || "?"} Games · ${esc(rs.account || "")}</p>
       <p class="small muted">Jungle-Games werden mit Zeitverlauf (Pfade, Tode, Objectives) analysiert, andere Rollen mit allen Detailwerten. Dauert 1–2 Minuten.</p></div></div>`, true));
   if (!c.ready) return page("Dein <span class='g'>Coach</span>".replace(/<[^>]+>/g, ""), "Persönliche Schwerpunkte, Konstanz und Tilt-Muster – aus deinen echten Games, verglichen mit Spielern deines Champions und Elos.",
-    card("", "", empty("🧠", "Noch kein Coaching-Plan", `<p>${esc(c.reason)}</p><button class="btn" onclick="go('analyse');loadReview()">Jetzt Games analysieren</button>`), true));
+    goalsCard() + card("", "", empty("🧠", "Noch kein Coaching-Plan", `<p>${esc(c.reason)}</p><button class="btn" onclick="go('analyse');loadReview()">Jetzt Games analysieren</button>`), true));
   return coachBody(c);
 }
 function progCard(p) {
@@ -1768,7 +1891,7 @@ function coachBody(c, who) {
         <div class="meta"><span>${c.games} Games${(c.roles || []).length > 1 ? " · " + c.roles.map(r => ROLE_DE[r] || r).join(", ") : ""}</span>${c.account ? `<span>${esc(c.account)}</span>` : ""}
           <span>vs ${esc(c.scope)} · ${c.bench_games.toLocaleString("de-DE")} Games</span>${c.confidence ? `<span title="${esc(c.confidence)}">⚖️ ${esc(c.confidence.split(" – ")[0])}</span>` : ""}</div></div>
       <div class="coach-match-score"><span>Moosi-Score · letzte 10 Matches</span><strong>${Number.isFinite(matchScore) ? matchScore.toFixed(1) + " / 10" : "–"}</strong></div></div></div>`;
-  if (!who) h += pcRecap();
+  if (!who) h += goalsCard() + pcRecap();
   if (c.session_task) h += card("", "",
     `<div style="display:flex;gap:18px;align-items:center">${moosi(c.score >= 60 ? "proud" : "happy", 92)}<div style="flex:1"><div class="fcard"><div class="k">${who ? `Moosis Aufgabe für ${esc(who)}s nächste Session` : "Moosis Aufgabe für deine nächste Session"}</div><h4>${esc(c.session_task.title)}</h4><div class="drill">🎯 ${esc(c.session_task.drill)}</div>
       <div class="small muted">${esc(c.session_task.check)}</div>${(c.session_task.scenes || []).map(s => `<a class="small" href="/clips/${encodeURIComponent(s.session_id)}/${encodeURIComponent(s.file)}" target="_blank" rel="noopener">▶ ${esc(s.title)} · selbst prüfen</a>`).join("<br>")}</div></div></div>`, true);
