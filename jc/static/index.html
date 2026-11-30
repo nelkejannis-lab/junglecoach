@@ -558,6 +558,15 @@ nav#nav button.act .ic { color:var(--acc); }
 .mcard-under { display:none; }
 .pf { position:relative; } .pfr { position:absolute; top:5px; left:7px; font-size:10.5px; font-weight:900; letter-spacing:.3px; }
 .pf.w .pfr { color:var(--green); } .pf.l .pfr { color:var(--red); }
+.stabs-card { padding:8px; } .stabs { display:flex; gap:4px; background:none; border:0; padding:0; }
+.stabs button { flex:1; padding:11px 14px; font:inherit; font-weight:800; font-size:14px; cursor:pointer; border-radius:999px; border:1px solid transparent; background:transparent; color:var(--sec); transition:background .2s, color .2s; }
+.stabs button:hover { background:rgba(255,255,255,.06); color:var(--txt); }
+.stabs button.on { background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.16); color:#fff; }
+.stab-pane { display:contents; } .stab-pane[hidden] { display:none; }
+.stab-pane > .card:first-child { grid-column:1 / -1; }   /* the main card of each tab gets the full width */
+textarea.f, textarea { background:rgba(255,255,255,.06); color:var(--txt); border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:10px 12px; }
+textarea::placeholder { color:var(--sec); }
+.card .btn.sec { white-space:nowrap; flex:none; }
 /* one style for every secondary action */
 .seeall { justify-content:center; gap:8px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); color:var(--txt); font-weight:700; padding:11px 16px; }
 /* visible keyboard focus everywhere */
@@ -1906,6 +1915,14 @@ function overlayCard() {
       <input type="number" min="15" max="900" step="5" value="${o.sound_every || 60}" style="width:70px" onchange="ovSet({sound_every:+this.value})"><span class="small">s</span></span></div>
     <div class="switch" style="padding-left:14px"><span class="small">Lautstärke <b>${Math.round((o.sound_volume || .5) * 100)}%</b></span>
       <input type="range" min="0.1" max="1" step="0.05" value="${o.sound_volume || .5}" onchange="ovSet({sound_volume:+this.value})"></div>` : ""}
+    <div class="switch"><span>Erinnerung beim Ping<br><span class="small muted">Bei jedem Ping erscheint für ein paar Sekunden eine Karte mit 3 Punkten unter dem Overlay – auch wenn der Ton aus ist. Ohne eigene Punkte nimmt Moosi die Learnings aus deinem letzten Game.</span></span>
+      ${tog(!!o.remind, `ovSet({remind:${!o.remind}})`)}</div>
+    ${o.remind ? `<div style="padding:4px 0 12px 14px;border-bottom:1px solid var(--sep)">
+      ${[0, 1, 2].map(i => `<input class="f rmp" id="rmp${i}" maxlength="90" value="${esc((o.remind_points || [])[i] || "")}" placeholder="${esc((o.remind_auto || [])[i] ? (i + 1) + ". " + o.remind_auto[i] : (i + 1) + ". z. B. " + ["Vor Drache Bot-Prio checken", "Nicht ohne Sicht invaden", "Jeden Back eine Control Ward"][i])}" style="margin-top:8px">`).join("")}
+      <div class="switch" style="border:0;padding:10px 0 0"><span class="small">Wie lange sichtbar <b>${o.remind_secs || 8} s</b></span>
+        <input type="range" min="4" max="20" step="1" value="${o.remind_secs || 8}" onchange="ovSet({remind_secs:+this.value})"></div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button class="btn sec" onclick="ovSet({remind_points:[0,1,2].map(i=>$('#rmp'+i).value)}).then(()=>{msg.remind='Gespeichert ✓';render()})">Punkte speichern</button>
+        <span class="small muted">${esc(msg.remind || ((o.remind_points || []).some(x => x) ? "Deine eigenen Punkte" : (o.remind_auto || []).length ? "Leer lassen = Learnings aus deinem letzten Game" : "Leer lassen = Learnings, sobald ein Game geprüft ist"))}</span></div></div>` : ""}
     <div style="padding:12px 0;border-bottom:1px solid var(--sep)"><div>Notizzettel <span class="small muted">· im Spiel nur sichtbar, solange du Tab hältst</span></div>
       <textarea class="f" id="ov_notes" rows="4" maxlength="500" placeholder="z. B.&#10;Vor Drache Bot-Prio checken&#10;Nicht ohne Sicht invaden&#10;Jede Back eine Control Ward" style="width:100%;margin-top:8px;resize:vertical;font:inherit">${esc(o.notes || "")}</textarea>
       <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button class="btn sec" onclick="ovSet({notes:$('#ov_notes').value}).then(()=>{msg.notes='Gespeichert ✓';render()})">Notizen speichern</button><span class="small muted">${esc(msg.notes || "Auch in der Handy-App unter „Mehr“ bearbeitbar.")}</span></div></div>
@@ -2063,12 +2080,21 @@ async function refreshData() {
   finally { refreshBusy = false; render(); }
 }
 function refreshCard() { return '<div class="card wide"><h3>Daten aktualisieren</h3><p>Stats, Profil, Coach und Freundestatus neu laden.</p><button class="btn" onclick="refreshData()" ' + (refreshBusy ? 'disabled' : '') + '>' + (refreshBusy ? '↻ Wird aktualisiert …' : '↻ Jetzt aktualisieren') + '</button><p class="hint">' + esc(refreshMessage) + '</p></div>'; }
+let setTab = "launcher";   // settings tab: launcher | select | ingame
 function renderSettings() {
   const c = cfgData;
   if (!c) return page("Einstellungen", "Lade…", "");
   const regions = ["euw1", "eun1", "na1", "kr", "br1", "la1", "la2", "oc1", "tr1", "ru", "jp1"];
-  return page("Einstellungen", "Einmal einrichten – alles wird automatisch gespeichert, wenn du auf Sichern tippst.",
-    refreshCard() + updateCard(true) + accountCard() + profileCard() + overlayCard() + recCard() +
+  const tabs = [["launcher", "Launcher"], ["select", "Champ Select"], ["ingame", "In-Game"]];
+  const pane = (id, html) => `<div class="stab-pane" ${setTab === id ? "" : "hidden"}>${html}</div>`;
+  const save = `<div class="card wide" style="display:flex;justify-content:flex-end;gap:12px;align-items:center"><span class="small muted">${esc(msg.cfg || "")}</span><button class="btn" onclick="saveCfg()">Sichern</button></div>`;
+  return page("Einstellungen", "Nach Bereich sortiert. In-Game speichert sofort, Launcher und Champ Select mit „Sichern“.",
+    `<div class="card wide stabs-card"><div class="seg stabs">${tabs.map(([id, l]) => `<button class="${setTab === id ? "on" : ""}" onclick="setTab='${id}';render()">${l}</button>`).join("")}</div></div>` +
+    pane("ingame", overlayCard() + recCard() + card("Kurzbefehle", "", `<ul class="clean small">
+      <li><b>Ctrl+Shift+J</b> Overlay ein/aus</li><li><b>Ctrl+Shift+K</b> Overlay verschieben</li><li><b>Tab halten</b> Item-Auswahl und Notizzettel</li>
+      <li>League auf <b>Randlos</b> stellen, damit das Overlay sichtbar ist.</li>
+      <li>Aufnahmen: nur die letzten 3 Games werden behalten.</li></ul>`)) +
+    pane("launcher", refreshCard() + updateCard(true) + accountCard() + profileCard() +
     card("Dein Spieler", "Wessen Profil und Games die App zeigt.", `
       <label class="f">Riot ID</label><input class="f" id="s_riot" value="${esc(c.riot_id)}" placeholder="Name#EUW">
       <label class="f">Region</label><select class="f" id="s_platform">${regions.map(r => `<option ${r === c.platform ? "selected" : ""}>${r}</option>`).join("")}</select>
@@ -2080,23 +2106,19 @@ function renderSettings() {
       <div class="row" style="border:0"><button class="btn sec" onclick="testKey()">Key testen &amp; speichern</button></div>
       <div class="small">${(msg.test || []).map(s => `<div class="${s.ok ? "green" : "red"}">${s.ok ? "✓" : "✕"} ${esc(s.text)}</div>`).join("")}</div>
       <p class="small muted">Nur nötig, wenn du ohne Konto direkt mit eigenem Key arbeiten willst. Normale Nutzer melden sich einfach oben an.</p></details>`) +
-    card("Champions & Empfehlungen", "", `
+    "") + pane("select", card("Champions & Empfehlungen", "", `
       <label class="f">Dein Champion-Pool</label><div id="poolbox">${poolHtml()}</div>
       <label class="f">Statistiken aus welchem Elo?</label><select class="f" id="s_bracket">
         ${[["auto", "Automatisch (mein Rang)"], ["all", "Alle Elos"], ["low", "Iron–Silver"], ["mid", "Gold–Platin"], ["high", "Emerald–Diamond"], ["apex", "Master+"]].map(([v, t]) => `<option value="${v}" ${v === c.meta_bracket ? "selected" : ""}>${t}</option>`).join("")}</select>
       <div class="switch"><span>Runen automatisch setzen<div class="small muted">Bei jedem neuen Gegner-Pick, final wenn alle 5 drin sind.</div></span><input type="checkbox" id="s_auto" ${c.auto_import_runes !== false ? "checked" : ""}></div>
       <label class="f">Games im Profil</label><input class="f" id="s_pgames" type="number" min="5" max="50" value="${c.profile_games || 20}">
-      <label class="f">Games pro Analyse</label><input class="f" id="s_games" type="number" min="5" max="50" value="${c.review_games || 20}">`) +
-    card("Rechtliches", "", `<ul class="clean small">
+      <label class="f">Games pro Analyse</label><input class="f" id="s_games" type="number" min="5" max="50" value="${c.review_games || 20}">`) + save) +
+    pane("launcher", card("Rechtliches", "", `<ul class="clean small">
       <li><a href="${serverUrl()}/datenschutz.html" target="_blank">Datenschutzerklärung</a></li>
       <li><a href="${serverUrl()}/impressum.html" target="_blank">Impressum</a></li>
       <li><a href="${serverUrl()}/nutzungsbedingungen.html" target="_blank">Nutzungsbedingungen</a></li></ul>
       <p class="small muted">Moosi isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>`) +
-    card("Kurzbefehle & Infos", "", `<ul class="clean small">
-      <li><b>Ctrl+Shift+J</b> Overlay ein/aus</li><li><b>Ctrl+Shift+K</b> Overlay verschieben</li>
-      <li>League auf <b>Randlos</b> stellen, damit das Overlay sichtbar ist.</li>
-      <li>Aufnahmen: nur die letzten 3 Games werden behalten.</li></ul>`) +
-    `<div class="card wide" style="display:flex;justify-content:flex-end;gap:12px;align-items:center"><span class="small muted">${esc(msg.cfg || "")}</span><button class="btn" onclick="saveCfg()">Sichern</button></div>`);
+    save));
 }
 
 // ------------------------------------------------------------ account

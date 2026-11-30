@@ -743,6 +743,28 @@ def poll_login(cfg, base, lid, tries=100):
             return
 
 
+def _remind_points(oc, lang):
+    """The 3 points of the in-game ping reminder: your own text if you wrote some, otherwise the learnings of
+    your latest analysed game (German or English)."""
+    own = [str(x).strip()[:90] for x in (oc.get("remind_points") or []) if str(x).strip()]
+    if own:
+        return own[:3]
+    rv = STATE.get("review") or {}
+    games = [(g.get("game_start") or 0, (g.get("deep") or {}).get("learnings")) for g in rv.get("games") or []]
+    games += [(g.get("game_start") or 0, g.get("learnings")) for g in rv.get("other_games") or []]
+    for _, lrn in sorted(games, key=lambda x: -x[0]):
+        if lrn and lrn.get("lessons"):
+            out = []
+            for les in lrn["lessons"][:3]:
+                txt = (les.get("text_en") if lang == "en" else None) or les.get("text") or ""
+                for pre in ("Nächstes Game: ", "Next game: ", "Beibehalten: ", "Keep it up: "):
+                    txt = txt.replace(pre, "")
+                txt = txt.split(". ")[0].rstrip(".")[:90]   # the first sentence fits a glance in game
+                out.append(txt[:1].upper() + txt[1:])
+            return out
+    return []
+
+
 def make_handler(gd, cfg, lcu):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -868,6 +890,8 @@ def make_handler(gd, cfg, lcu):
                 oc = cfg.get("overlay", {})
                 return self._send(200, {"live": small, "lang": i18n.LANG["code"], "ov_hide": oc.get("hide", []),
                                         "notes": oc.get("notes", ""),
+                                        "remind": {"on": bool(oc.get("remind", False)), "secs": oc.get("remind_secs", 8),
+                                                   "points": _remind_points(oc, i18n.LANG["code"]) if oc.get("remind") else []},
                                         "sound": {"on": oc.get("sound", True), "every": oc.get("sound_every", 60),
                                                   "volume": oc.get("sound_volume", 0.5), "death": oc.get("sound_death", True)},
                                         "ov": {"mode": oc.get("mode", "always"), "opacity": oc.get("bg_opacity", 0.72),
@@ -1211,6 +1235,7 @@ def make_handler(gd, cfg, lcu):
                 return self._send(200, {"enabled": rc.get("enabled", True), "audio": rc.get("audio", True),
                                         "keep_games": rc.get("keep_games", 3)})
             if self.path == "/api/overlay-settings":
+                from . import i18n
                 b = self._body()
                 oc = cfg.setdefault("overlay", {})
                 if b.get("mode") in ("always", "tab"):
@@ -1242,13 +1267,21 @@ def make_handler(gd, cfg, lcu):
                     oc["sound_volume"] = max(0.05, min(1.0, float(b["sound_volume"])))
                 if "sound_death" in b:
                     oc["sound_death"] = bool(b["sound_death"])
+                if "remind" in b:   # in-game reminder with 3 points on every ping (off by default)
+                    oc["remind"] = bool(b["remind"])
+                if isinstance(b.get("remind_points"), list):
+                    oc["remind_points"] = [str(x).strip()[:90] for x in b["remind_points"][:3]]
+                if isinstance(b.get("remind_secs"), (int, float)):
+                    oc["remind_secs"] = int(max(4, min(20, b["remind_secs"])))
                 if "pick" in b:  # item chosen in the Tab picker (None = back to the build path)
                     OVERLAY["pick"] = int(b["pick"]) if str(b.get("pick") or "").isdigit() else None
                 save_config(cfg)
                 return self._send(200, {"mode": oc.get("mode", "always"), "opacity": oc.get("bg_opacity", 0.72),
                                         "size": oc.get("size", 1.0), "move": OVERLAY["move"], "hide": oc.get("hide", []),
                                         "notes": oc.get("notes", ""), "sound": oc.get("sound", True), "sound_every": oc.get("sound_every", 60),
-                                        "sound_volume": oc.get("sound_volume", 0.5), "sound_death": oc.get("sound_death", True)})
+                                        "sound_volume": oc.get("sound_volume", 0.5), "sound_death": oc.get("sound_death", True),
+                                        "remind": bool(oc.get("remind", False)), "remind_points": oc.get("remind_points", ["", "", ""]),
+                                        "remind_secs": oc.get("remind_secs", 8), "remind_auto": _remind_points({}, i18n.LANG["code"])})
             if self.path == "/api/clip-feedback":
                 b = self._body()
                 ok = recorder.set_feedback(b.get("sid"), b.get("file"), b.get("verdict"))

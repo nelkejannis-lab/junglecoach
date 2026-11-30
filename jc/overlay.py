@@ -514,6 +514,32 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
     return out, [(a / SS, b / SS, c / SS, e / SS, iid) for a, b, c, e, iid in rects]
 
 
+def render_reminder(points, scale=1.0, lang="de", fonts=None, W=300):
+    """Small card with your 3 reminder points; pops up for a few seconds with every ping (off by default)."""
+    from PIL import Image, ImageDraw
+    F = fonts or pil_fonts(scale)
+    k = SS * scale
+    Wp, pad = int(W * k), 14 * k
+    probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    rows = [_wrap(probe, p, F["body"], Wp - 2 * pad - 30 * k)[:3] for p in points[:3] if str(p).strip()]
+    line_h = probe.textbbox((0, 0), "Äg", font=F["body"])[3] + 5 * k
+    Hp = int(pad + 26 * k + sum(len(r) * line_h + 8 * k for r in rows) + pad)
+    im = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, Wp - 1, Hp - 1], 20 * k, fill=_rgb("#1c1c1e", 235), outline=_rgb("#ffffff", 40), width=max(1, int(k)))
+    d.rounded_rectangle([0, 0, 5 * k, Hp - 1], 3 * k, fill=_rgb(CYAN))
+    d.text((pad, pad - 2 * k), {"de": "DENK DRAN", "en": "REMEMBER"}[lang], font=F["capb"], fill=_rgb(CYAN))
+    y = pad + 24 * k
+    for i, r in enumerate(rows, 1):
+        cx, cy, rr = pad + 9 * k, y + line_h / 2 - 1 * k, 9 * k
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=_rgb("#ffffff", 28))
+        d.text((cx, cy), str(i), font=F["capb"], fill=_rgb("#ffffff"), anchor="mm")
+        for j, ln in enumerate(r):
+            d.text((pad + 26 * k, y + j * line_h), ln, font=F["body"], fill=_rgb("#ffffff"))
+        y += len(r) * line_h + 8 * k
+    return im.resize((int(Wp / SS), int(Hp / SS)), Image.LANCZOS)
+
+
 def premultiplied_bgra(im):
     """RGBA (PIL) -> premultiplied BGRA bytes for UpdateLayeredWindow."""
     from PIL import ImageChops
@@ -691,6 +717,53 @@ def run(url, cfg):
         _set_clickthrough(phwnd, False)  # layered + no-activate, but clickable
     pick_win.withdraw()
     ppos = {"x": 0, "y": 0}
+    rem_win = tk.Toplevel(root)   # ping reminder card
+    rem_win.overrideredirect(True)
+    rem_win.attributes("-topmost", True)
+    rlabel = None if win else tk.Label(rem_win, bd=0, bg=BG)
+    if rlabel:
+        rlabel.pack()
+    rhwnd = None
+    if win:
+        rem_win.update_idletasks()
+        rhwnd = ctypes.windll.user32.GetParent(rem_win.winfo_id()) or rem_win.winfo_id()
+        _set_clickthrough(rhwnd, True)
+    rem_win.withdraw()
+    rem = {"shown": False, "job": None}
+
+    def hide_reminder():
+        rem["job"] = None
+        if rem["shown"]:
+            rem_win.withdraw()
+            rem["shown"] = False
+
+    def show_reminder(points, secs):
+        if not points or not st["visible"] or st["move"]:
+            return
+        im = render_reminder(points, base_scale * st["size"], st["lang"], fonts_for(st["size"]), W)
+        mh = st["img"].size[1] if (st["img"] is not None and st["shown"]) else 0
+        sw_, sh_ = root.winfo_screenwidth(), root.winfo_screenheight()
+        x = max(0, min(pos["x"], sw_ - im.size[0]))
+        y = pos["y"] + mh + int(10 * base_scale)
+        if y + im.size[1] > sh_:
+            y = max(0, pos["y"] - im.size[1] - int(10 * base_scale))
+        rem_win.geometry(f"{im.size[0]}x{im.size[1]}+{x}+{y}")
+        if not rem["shown"]:
+            rem_win.deiconify()
+            rem["shown"] = True
+            if win:   # deiconify resets the style -> layered + click-through again
+                _set_clickthrough(rhwnd, True)
+                _topmost(rhwnd)
+        if win:
+            _ulw(rhwnd, im.convert("RGBA"), x, y)
+        else:
+            from PIL import ImageTk
+            ph = ImageTk.PhotoImage(im)
+            rlabel.configure(image=ph)
+            rlabel.image = ph
+        if rem["job"]:
+            root.after_cancel(rem["job"])
+        rem["job"] = root.after(int(max(4, min(20, secs)) * 1000), hide_reminder)
 
     def post_settings(body):
         try:
@@ -860,10 +933,13 @@ def run(url, cfg):
             lang = "en" if state.get("lang") == "en" else "de"
             if (state.get("notes") or "") != st.get("notes", ""):
                 st["notes"], st["pkey"] = state.get("notes") or "", None
-            snd = state.get("sound") or {}
-            due = sound_due(snd, state.get("live"), st.setdefault("snd", {}))
-            if due:
+            snd, rmd = state.get("sound") or {}, state.get("remind") or {}
+            # the ping also drives the reminder card, so it runs when either the sound or the reminder is on
+            due = sound_due({**snd, "on": bool(snd.get("on")) or bool(rmd.get("on"))}, state.get("live"), st.setdefault("snd", {}))
+            if due and snd.get("on"):
                 play_sound(due, float(snd.get("volume", .5)))
+            if due and rmd.get("on") and rmd.get("points"):
+                show_reminder(rmd["points"], float(rmd.get("secs") or 8))
         except Exception:  # noqa: BLE001
             m, lang = None, "de"
         st["lang"] = lang
