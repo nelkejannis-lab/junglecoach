@@ -13,6 +13,8 @@ from .gamescore import REF, SR_QUEUES
 LANE_ROLES = ("TOP", "MIDDLE", "BOTTOM")
 CS10_TARGET = {"TOP": 70, "MIDDLE": 75, "BOTTOM": 75, "JUNGLE": 55}     # CS at 10 min of a good player
 ROLE_DE = {"TOP": "Top", "JUNGLE": "Jungler", "MIDDLE": "Mid", "BOTTOM": "ADC", "UTILITY": "Support", "NONE": "Spieler"}
+ROLE_EN = {"TOP": "top laner", "JUNGLE": "jungler", "MIDDLE": "mid laner", "BOTTOM": "ADC", "UTILITY": "support", "NONE": "player"}
+OBJ_EN = {"Drache": "Dragon", "Baron": "Baron", "Herald": "Herald", "Grubs": "Grubs", "Atakhan": "Atakhan", "Elder": "Elder"}
 OBJ_DE = {"DRAGON": "Drache", "BARON_NASHOR": "Baron", "RIFTHERALD": "Herald", "HORDE": "Grubs", "ATAKHAN": "Atakhan", "ELDER_DRAGON": "Elder"}
 
 
@@ -93,117 +95,164 @@ def game_learnings(match, timeline, puuid):
     vpm = me.get("visionScore", 0) / mins
     cw = ch.get("controlWardsPlaced", me.get("detectorWardsPlaced", 0)) or 0
     T = _timeline_facts(timeline, me, opp, parts)
-    who = ROLE_DE[role]
+    who, who_en = ROLE_DE[role], ROLE_EN[role]
     good, bad = [], []
 
     def add(lst, strength, key, title, why, lesson):
-        lst.append({"key": key, "s": round(strength, 3), "title": title, "why": why, "lesson": lesson})
+        """title/why/lesson are (German, English) pairs."""
+        lst.append({"key": key, "s": round(strength, 3), "title": title[0], "why": why[0], "lesson": lesson[0],
+                    "title_en": title[1], "why_en": why[1], "lesson_en": lesson[1]})
 
     # --- farm (not for supports)
     if role != "UTILITY":
         r = csm / R["csm"]
         cs10 = T.get("cs10")
-        at10 = f" · {cs10} CS bei 10 Min (Ziel ~{CS10_TARGET.get(role, 60)})" if cs10 is not None else ""
+        tgt = CS10_TARGET.get(role, 60)
+        at10 = (f" · {cs10} CS bei 10 Min (Ziel ~{tgt})", f" · {cs10} CS at 10 min (target ~{tgt})") if cs10 is not None else ("", "")
         if r >= 1.1:
-            add(good, r - 1, "farm", "Starkes Farmen", f"{csm:.1f} CS/Min – ein guter {who} liegt bei ~{R['csm']}{at10}.",
-                "Farm-Tempo beibehalten: nach jedem Fight sofort zurück auf Wellen/Camps.")
+            add(good, r - 1, "farm", ("Starkes Farmen", "Strong farming"),
+                (f"{csm:.1f} CS/Min – ein guter {who} liegt bei ~{R['csm']}{at10[0]}.", f"{csm:.1f} CS/min – a good {who_en} sits at ~{R['csm']}{at10[1]}."),
+                ("Farm-Tempo beibehalten: nach jedem Fight sofort zurück auf Wellen/Camps.", "Keep the farm pace: after every fight go straight back to waves/camps."))
         elif r <= .85:
             target = round(R["csm"] * .95, 1)
-            add(bad, 1 - r, "farm", "Zu wenig Farm", f"{csm:.1f} CS/Min statt ~{R['csm']}{at10}. Gold fehlt dir für Item-Spikes.",
-                f"Nächstes Game: mindestens {target} CS/Min. Zwischen Fights immer die nächste Welle bzw. das nächste Camp nehmen, statt mittig zu warten.")
+            add(bad, 1 - r, "farm", ("Zu wenig Farm", "Not enough farm"),
+                (f"{csm:.1f} CS/Min statt ~{R['csm']}{at10[0]}. Gold fehlt dir für Item-Spikes.", f"{csm:.1f} CS/min instead of ~{R['csm']}{at10[1]}. You lack gold for item spikes."),
+                (f"Nächstes Game: mindestens {target} CS/Min. Zwischen Fights immer die nächste Welle bzw. das nächste Camp nehmen, statt mittig zu warten.",
+                 f"Next game: at least {target} CS/min. Between fights always take the next wave or camp instead of waiting mid."))
     # --- lane phase vs direct opponent (timeline)
     gd = T.get("gd15", T.get("gd10"))
     if gd is not None and opp:
-        at = 15 if "gd15" in T else 10
+        at, oc = (15 if "gd15" in T else 10), opp.get("championName")
+        csd = (f", {T['csd10']:+} CS bei 10", f", {T['csd10']:+} CS at 10") if T.get("csd10") is not None else ("", "")
         if gd >= 700:
-            add(good, gd / 1500, "lane", f"Lane gegen {opp.get('championName')} gewonnen", f"{gd:+} Gold bei Min {at} gegen deinen direkten Gegner"
-                + (f", {T['csd10']:+} CS bei 10" if T.get("csd10") is not None else "") + ".", "Vorsprung früher in Plates, Objectives oder Ganks auf anderen Lanes umsetzen.")
+            add(good, gd / 1500, "lane", (f"Lane gegen {oc} gewonnen", f"Won lane vs {oc}"),
+                (f"{gd:+} Gold bei Min {at} gegen deinen direkten Gegner{csd[0]}.", f"{gd:+} gold at min {at} vs your direct opponent{csd[1]}."),
+                ("Vorsprung früher in Plates, Objectives oder Ganks auf anderen Lanes umsetzen.", "Turn the lead into plates, objectives or ganks on other lanes sooner."))
         elif gd <= -700:
-            add(bad, -gd / 1500, "lane", f"Lane gegen {opp.get('championName')} verloren", f"{gd:+} Gold bei Min {at} gegen deinen direkten Gegner"
-                + (f", {T['csd10']:+} CS bei 10" if T.get("csd10") is not None else "") + ".",
-                f"Nächstes Game: bei Min {at} höchstens −300 Gold. Gegen {opp.get('championName')} sicherer farmen und nur traden, wenn seine Hauptfähigkeit auf Cooldown ist.")
+            add(bad, -gd / 1500, "lane", (f"Lane gegen {oc} verloren", f"Lost lane vs {oc}"),
+                (f"{gd:+} Gold bei Min {at} gegen deinen direkten Gegner{csd[0]}.", f"{gd:+} gold at min {at} vs your direct opponent{csd[1]}."),
+                (f"Nächstes Game: bei Min {at} höchstens −300 Gold. Gegen {oc} sicherer farmen und nur traden, wenn seine Hauptfähigkeit auf Cooldown ist.",
+                 f"Next game: at most −300 gold at min {at}. Farm safer against {oc} and only trade when their key ability is on cooldown."))
     # --- deaths
     deaths = T.get("deaths") or []
     early = [x for x in deaths if x["t"] < 600]
     r = R["d10"] / max(.4, d10)
     if d <= 2 and mins >= 20:
-        add(good, .5 + (2 - d) * .15, "surv", "Kaum gestorben", f"Nur {d} Tod{'e' if d != 1 else ''} in {round(mins)} Min – dem Gegner kaum Gold geschenkt.",
-            "So weiterspielen: Risiko nur eingehen, wenn du Sicht oder Zahlenvorteil hast.")
+        add(good, .5 + (2 - d) * .15, "surv", ("Kaum gestorben", "Barely died"),
+            (f"Nur {d} Tod{'e' if d != 1 else ''} in {round(mins)} Min – dem Gegner kaum Gold geschenkt.", f"Only {d} death{'s' if d != 1 else ''} in {round(mins)} min – hardly any gold given away."),
+            ("So weiterspielen: Risiko nur eingehen, wenn du Sicht oder Zahlenvorteil hast.", "Keep playing like this: only take risks with vision or a numbers advantage."))
     elif r <= .75:
         worst = max(deaths, key=lambda x: (x["gold"], x["n"]), default=None)
-        detail = ""
+        det = ("", "")
         if worst:
-            detail = f" Teuerster Tod bei {_mmss(worst['t'])}" + (f" gegen {worst['n']} Gegner" if worst["n"] >= 2 else "") + \
-                     (f", danach {worst['lost_obj']} für den Gegner" if worst["lost_obj"] else "") + "."
-        add(bad, 1 - r + (.15 if worst and worst["lost_obj"] else 0), "surv", "Zu oft gestorben",
-            f"{d} Tode ({d10:.1f} pro 10 Min, gut wären ≤{R['d10']}).{detail}",
-            f"Nächstes Game: höchstens {max(3, round(R['d10'] * mins / 10))} Tode. Vor jedem Vorstoß kurz prüfen: Wo sind die Gegner, die du nicht siehst?")
+            det = (f" Teuerster Tod bei {_mmss(worst['t'])}" + (f" gegen {worst['n']} Gegner" if worst["n"] >= 2 else "") +
+                   (f", danach {worst['lost_obj']} für den Gegner" if worst["lost_obj"] else "") + ".",
+                   f" Costliest death at {_mmss(worst['t'])}" + (f" vs {worst['n']} enemies" if worst["n"] >= 2 else "") +
+                   (f", then the enemy took {OBJ_EN.get(worst['lost_obj'], worst['lost_obj'])}" if worst["lost_obj"] else "") + ".")
+        cap = max(3, round(R["d10"] * mins / 10))
+        add(bad, 1 - r + (.15 if worst and worst["lost_obj"] else 0), "surv", ("Zu oft gestorben", "Died too often"),
+            (f"{d} Tode ({d10:.1f} pro 10 Min, gut wären ≤{R['d10']}).{det[0]}", f"{d} deaths ({d10:.1f} per 10 min, good is ≤{R['d10']}).{det[1]}"),
+            (f"Nächstes Game: höchstens {cap} Tode. Vor jedem Vorstoß kurz prüfen: Wo sind die Gegner, die du nicht siehst?",
+             f"Next game: at most {cap} deaths. Before every push check: where are the enemies you can't see?"))
     if len(early) >= 2 and role != "JUNGLE":
-        add(bad, .35 + .1 * len(early), "early", "Früh in der Lane gestorben", f"{len(early)} Tode vor Minute 10 – das kostet Lane-Druck und Farm.",
-            "Nächstes Game: 0 Tode vor Min 10. Bei fehlendem Gegner-Jungler auf der Map Welle nicht über die Mitte schieben.")
+        add(bad, .35 + .1 * len(early), "early", ("Früh in der Lane gestorben", "Died early in lane"),
+            (f"{len(early)} Tode vor Minute 10 – das kostet Lane-Druck und Farm.", f"{len(early)} deaths before minute 10 – that costs lane pressure and farm."),
+            ("Nächstes Game: 0 Tode vor Min 10. Bei fehlendem Gegner-Jungler auf der Map Welle nicht über die Mitte schieben.",
+             "Next game: 0 deaths before min 10. If the enemy jungler is missing from the map, don't push the wave past the middle."))
     # --- fights: kill participation + damage
     r = kp / R["kp"]
+    kpp, kpr = round(kp * 100), round(R["kp"] * 100)
     if r >= 1.2:
-        add(good, r - 1, "kp", "Bei fast jedem Kill dabei", f"{round(kp * 100)}% Kill-Beteiligung – Ziel für {who}: ~{round(R['kp'] * 100)}%.",
-            "Weiter so: bei Objective-Fights rechtzeitig da sein.")
+        add(good, r - 1, "kp", ("Bei fast jedem Kill dabei", "Part of almost every kill"),
+            (f"{kpp}% Kill-Beteiligung – Ziel für {who}: ~{kpr}%.", f"{kpp}% kill participation – target for {who_en}: ~{kpr}%."),
+            ("Weiter so: bei Objective-Fights rechtzeitig da sein.", "Keep it up: be on time for objective fights."))
     elif r <= .75:
-        add(bad, 1 - r, "kp", "Zu selten bei Kämpfen", f"{round(kp * 100)}% Kill-Beteiligung statt ~{round(R['kp'] * 100)}%.",
-            f"Nächstes Game: ≥{round(R['kp'] * 100)}% Kill-Beteiligung. 60 s vor Drache/Herald mit dem Team gruppieren statt allein zu farmen.")
+        add(bad, 1 - r, "kp", ("Zu selten bei Kämpfen", "Too rarely in fights"),
+            (f"{kpp}% Kill-Beteiligung statt ~{kpr}%.", f"{kpp}% kill participation instead of ~{kpr}%."),
+            (f"Nächstes Game: ≥{kpr}% Kill-Beteiligung. 60 s vor Drache/Herald mit dem Team gruppieren statt allein zu farmen.",
+             f"Next game: ≥{kpr}% kill participation. Group with your team 60 s before dragon/herald instead of farming alone."))
     if role not in ("UTILITY", "JUNGLE"):
         r = dmg / R["dmg"]
+        dp, dr = round(dmg * 100), round(R["dmg"] * 100)
         if r >= 1.2:
-            add(good, r - 1, "dmg", "Viel Schaden gemacht", f"{round(dmg * 100)}% des Team-Schadens (gut: ~{round(R['dmg'] * 100)}%).",
-                "Gleiche Position in Fights halten: aus sicherer Distanz dauerhaft Schaden machen.")
+            add(good, r - 1, "dmg", ("Viel Schaden gemacht", "High damage"),
+                (f"{dp}% des Team-Schadens (gut: ~{dr}%).", f"{dp}% of team damage (good: ~{dr}%)."),
+                ("Gleiche Position in Fights halten: aus sicherer Distanz dauerhaft Schaden machen.", "Hold the same position in fights: deal damage constantly from a safe distance."))
         elif r <= .7:
-            add(bad, 1 - r, "dmg", "Wenig Schaden in Fights", f"Nur {round(dmg * 100)}% des Team-Schadens (gut: ~{round(R['dmg'] * 100)}%).",
-                "Nächstes Game: in Teamfights früher und länger Schaden machen – Ziel: das nächste erreichbare Ziel, nicht der Tank vorne zuerst.")
+            add(bad, 1 - r, "dmg", ("Wenig Schaden in Fights", "Low damage in fights"),
+                (f"Nur {dp}% des Team-Schadens (gut: ~{dr}%).", f"Only {dp}% of team damage (good: ~{dr}%)."),
+                ("Nächstes Game: in Teamfights früher und länger Schaden machen – Ziel: das nächste erreichbare Ziel, nicht der Tank vorne zuerst.",
+                 "Next game: deal damage earlier and longer in teamfights – hit the nearest reachable target, not the front-line tank first."))
     sk = ch.get("soloKills", 0) or 0
     if sk >= 2 and role != "UTILITY":
-        add(good, .3 + .1 * sk, "solo", f"{sk} Solo-Kills", f"Du hast {sk}× einen Gegner allein besiegt.", "Gleiche Trades wieder suchen, wenn dein Gegner wichtige Fähigkeiten verbraucht hat.")
+        add(good, .3 + .1 * sk, "solo", (f"{sk} Solo-Kills", f"{sk} solo kills"),
+            (f"Du hast {sk}× einen Gegner allein besiegt.", f"You beat an opponent one-on-one {sk}×."),
+            ("Gleiche Trades wieder suchen, wenn dein Gegner wichtige Fähigkeiten verbraucht hat.", "Look for the same trades when your opponent has used key abilities."))
     # --- vision
     r = vpm / R["vpm"]
     if r >= 1.25:
-        add(good, (r - 1) * (1.3 if role in ("UTILITY", "JUNGLE") else 1), "vis", "Sehr gute Sicht", f"{vpm:.2f} Vision/Min (gut für {who}: ~{R['vpm']}), {cw} Control Wards.",
-            "Beibehalten: vor jedem Objective den Fluss und den Eingang zur Grube warden.")
+        add(good, (r - 1) * (1.3 if role in ("UTILITY", "JUNGLE") else 1), "vis", ("Sehr gute Sicht", "Great vision"),
+            (f"{vpm:.2f} Vision/Min (gut für {who}: ~{R['vpm']}), {cw} Control Wards.", f"{vpm:.2f} vision/min (good for {who_en}: ~{R['vpm']}), {cw} control wards."),
+            ("Beibehalten: vor jedem Objective den Fluss und den Eingang zur Grube warden.", "Keep it up: ward the river and the pit entrance before every objective."))
     elif r <= .7:
-        add(bad, (1 - r) * (1.3 if role in ("UTILITY", "JUNGLE") else .8), "vis", "Zu wenig Sicht", f"{vpm:.2f} Vision/Min statt ~{R['vpm']}, {cw} Control Wards.",
-            f"Nächstes Game: pro Back eine Control Ward kaufen und mindestens {max(2, round(mins / 8))} platzieren.")
+        nw = max(2, round(mins / 8))
+        add(bad, (1 - r) * (1.3 if role in ("UTILITY", "JUNGLE") else .8), "vis", ("Zu wenig Sicht", "Too little vision"),
+            (f"{vpm:.2f} Vision/Min statt ~{R['vpm']}, {cw} Control Wards.", f"{vpm:.2f} vision/min instead of ~{R['vpm']}, {cw} control wards."),
+            (f"Nächstes Game: pro Back eine Control Ward kaufen und mindestens {nw} platzieren.", f"Next game: buy a control ward every back and place at least {nw}."))
     elif cw == 0 and mins >= 20:
-        add(bad, .3, "cw", "Keine Control Ward", f"In {round(mins)} Minuten keine einzige Control Ward gesetzt.", "Nächstes Game: ab dem ersten Back immer eine Control Ward im Inventar.")
+        add(bad, .3, "cw", ("Keine Control Ward", "No control ward"),
+            (f"In {round(mins)} Minuten keine einzige Control Ward gesetzt.", f"Not a single control ward in {round(mins)} minutes."),
+            ("Nächstes Game: ab dem ersten Back immer eine Control Ward im Inventar.", "Next game: always carry a control ward from your first back."))
     # --- objectives (jungle and top carry most of it)
     r = obj / R["obj"]
     weight = 1.2 if role == "JUNGLE" else .9 if role == "TOP" else .6
+    op, orf = round(obj * 100), round(R["obj"] * 100)
     if r >= 1.3 and role != "UTILITY":
-        add(good, (r - 1) * weight, "obj", "Starker Objective-Druck", f"{round(obj * 100)}% des Team-Schadens an Türmen und Monstern (gut: ~{round(R['obj'] * 100)}%).",
-            "Weiter nach jedem gewonnenen Fight sofort einen Turm oder Monster nehmen.")
+        add(good, (r - 1) * weight, "obj", ("Starker Objective-Druck", "Strong objective pressure"),
+            (f"{op}% des Team-Schadens an Türmen und Monstern (gut: ~{orf}%).", f"{op}% of team damage to towers and monsters (good: ~{orf}%)."),
+            ("Weiter nach jedem gewonnenen Fight sofort einen Turm oder Monster nehmen.", "Keep taking a tower or monster right after every won fight."))
     elif r <= .6 and role in ("JUNGLE", "TOP"):
-        add(bad, (1 - r) * weight, "obj", "Wenig Objective-Druck", f"Nur {round(obj * 100)}% des Team-Schadens an Türmen und Monstern (gut: ~{round(R['obj'] * 100)}%).",
-            "Nächstes Game: nach jedem Kill oder gewonnenen Fight sofort Turm, Plates oder Monster – nicht zurück in den Jungle bzw. die Lane.")
+        add(bad, (1 - r) * weight, "obj", ("Wenig Objective-Druck", "Little objective pressure"),
+            (f"Nur {op}% des Team-Schadens an Türmen und Monstern (gut: ~{orf}%).", f"Only {op}% of team damage to towers and monsters (good: ~{orf}%)."),
+            ("Nächstes Game: nach jedem Kill oder gewonnenen Fight sofort Turm, Plates oder Monster – nicht zurück in den Jungle bzw. die Lane.",
+             "Next game: after every kill or won fight go straight for tower, plates or a monster – not back to the jungle or lane."))
     plates = ch.get("turretPlatesTaken", 0) or 0
     if plates >= 3 and role in LANE_ROLES:
-        add(good, .25 + .08 * plates, "plates", f"{plates} Turm-Plates geholt", "Frühes Gold, das dein Gegner nicht bekommt.", "Gleiches Muster: bei Lane-Vorteil Welle reinschieben und Plates schlagen.")
+        add(good, .25 + .08 * plates, "plates", (f"{plates} Turm-Plates geholt", f"{plates} turret plates taken"),
+            ("Frühes Gold, das dein Gegner nicht bekommt.", "Early gold your opponent doesn't get."),
+            ("Gleiches Muster: bei Lane-Vorteil Welle reinschieben und Plates schlagen.", "Same pattern: with lane advantage, shove the wave and hit plates."))
     if (ch.get("epicMonsterSteals") or 0) >= 1:
-        add(good, .6, "steal", "Objective gestohlen", f"{ch['epicMonsterSteals']}× ein episches Monster gestohlen.", "Smite/Burst-Timing klappt – bei Objectives weiter in Reichweite bleiben.")
+        add(good, .6, "steal", ("Objective gestohlen", "Objective stolen"),
+            (f"{ch['epicMonsterSteals']}× ein episches Monster gestohlen.", f"Stole an epic monster {ch['epicMonsterSteals']}×."),
+            ("Smite/Burst-Timing klappt – bei Objectives weiter in Reichweite bleiben.", "Smite/burst timing works – keep staying in range at objectives."))
     if role == "JUNGLE":
         inv = ch.get("enemyJungleMonsterKills", 0) or 0
         if inv >= 12:
-            add(good, .3 + inv / 60, "invade", "Gegner-Jungle ausgeraubt", f"{inv} Monster im gegnerischen Jungle genommen.", "Weiter invaden, wenn deine Lanes Prio haben.")
+            add(good, .3 + inv / 60, "invade", ("Gegner-Jungle ausgeraubt", "Robbed the enemy jungle"),
+                (f"{inv} Monster im gegnerischen Jungle genommen.", f"Took {inv} monsters in the enemy jungle."),
+                ("Weiter invaden, wenn deine Lanes Prio haben.", "Keep invading when your lanes have priority."))
     # --- game flow: throw / comeback (timeline)
     if T.get("max_lead", 0) >= 3000 and not me.get("win"):
-        extra = f" Danach holte der Gegner {T['throw_obj'][0]} ({_mmss(T['throw_obj'][1])})." if T.get("throw_obj") else ""
-        add(bad, .9 + T["max_lead"] / 10000, "throw", "Vorsprung verspielt", f"Dein Team führte bei Min {T['max_lead_min']} mit {T['max_lead']:,} Gold und verlor trotzdem.{extra}".replace(",", "."),
-            "Nächstes Game mit Vorsprung: als Gruppe spielen, Baron/Drache nur mit Sicht starten und nach einem Fight-Sieg Türme nehmen statt weiter zu jagen.")
+        lead = f"{T['max_lead']:,}"
+        extra = (f" Danach holte der Gegner {T['throw_obj'][0]} ({_mmss(T['throw_obj'][1])}).", f" Then the enemy took {OBJ_EN.get(T['throw_obj'][0], T['throw_obj'][0])} ({_mmss(T['throw_obj'][1])}).") if T.get("throw_obj") else ("", "")
+        add(bad, .9 + T["max_lead"] / 10000, "throw", ("Vorsprung verspielt", "Threw the lead"),
+            (f"Dein Team führte bei Min {T['max_lead_min']} mit {lead.replace(',', '.')} Gold und verlor trotzdem.{extra[0]}", f"Your team led by {lead} gold at min {T['max_lead_min']} and still lost.{extra[1]}"),
+            ("Nächstes Game mit Vorsprung: als Gruppe spielen, Baron/Drache nur mit Sicht starten und nach einem Fight-Sieg Türme nehmen statt weiter zu jagen.",
+             "Next game with a lead: play as a group, start Baron/dragon only with vision and take towers after a won fight instead of chasing."))
     elif T.get("max_def", 0) <= -3000 and me.get("win"):
-        add(good, .7 + -T["max_def"] / 10000, "comeback", "Comeback geschafft", f"Bei Min {T['max_def_min']} lag dein Team {abs(T['max_def']):,} Gold hinten und hat trotzdem gewonnen.".replace(",", "."),
-            "Ruhig bleiben, wenn es schlecht läuft: auf Fehler des Gegners warten und gemeinsam auf Objectives spielen.")
+        dfc = f"{abs(T['max_def']):,}"
+        add(good, .7 + -T["max_def"] / 10000, "comeback", ("Comeback geschafft", "Comeback win"),
+            (f"Bei Min {T['max_def_min']} lag dein Team {dfc.replace(',', '.')} Gold hinten und hat trotzdem gewonnen.", f"Your team was {dfc} gold behind at min {T['max_def_min']} and still won."),
+            ("Ruhig bleiben, wenn es schlecht läuft: auf Fehler des Gegners warten und gemeinsam auf Objectives spielen.", "Stay calm when it goes badly: wait for enemy mistakes and play for objectives together."))
 
     good.sort(key=lambda x: -x["s"])
     bad.sort(key=lambda x: -x["s"])
     good, bad = good[:3], bad[:3]
-    lessons = [{"text": b["lesson"], "from": b["key"], "kind": "fix"} for b in bad[:2]]
+    lesson = lambda x, kind: {"text": x["lesson"], "text_en": x["lesson_en"], "from": x["key"], "kind": kind}
+    lessons = [lesson(b, "fix") for b in bad[:2]]
     if good:
-        lessons.append({"text": good[0]["lesson"], "from": good[0]["key"], "kind": "keep"})
+        lessons.append(lesson(good[0], "keep"))
     for b in bad[2:]:
         if len(lessons) < 3:
-            lessons.append({"text": b["lesson"], "from": b["key"], "kind": "fix"})
-    return {"v": 1, "role": role, "good": good, "bad": bad, "lessons": lessons[:3], "timeline": bool(T)}
+            lessons.append(lesson(b, "fix"))
+    return {"v": 2, "role": role, "good": good, "bad": bad, "lessons": lessons[:3], "timeline": bool(T)}

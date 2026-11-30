@@ -1025,10 +1025,12 @@ const QUEUE = {420: "Solo/Duo", 440: "Flex", 400: "Normal", 430: "Normal", 450: 
 // ---- per-game coaching: top 3 good / top 3 bad + learnings. Same logic as jc/learnings.py (shared test in tests/test_learnings.py)
 const LRN_CS10 = {TOP: 70, MIDDLE: 75, BOTTOM: 75, JUNGLE: 55};
 const LRN_ROLE = {TOP: "Top", JUNGLE: "Jungler", MIDDLE: "Mid", BOTTOM: "ADC", UTILITY: "Support", NONE: "Spieler"};
+const LRN_ROLE_EN = {TOP: "top laner", JUNGLE: "jungler", MIDDLE: "mid laner", BOTTOM: "ADC", UTILITY: "support", NONE: "player"};
+const LRN_OBJ_EN = {Drache: "Dragon", Baron: "Baron", Herald: "Herald", Grubs: "Grubs", Atakhan: "Atakhan", Elder: "Elder"};
 const LRN_OBJ = {DRAGON: "Drache", BARON_NASHOR: "Baron", RIFTHERALD: "Herald", HORDE: "Grubs", ATAKHAN: "Atakhan", ELDER_DRAGON: "Elder"};
 const lrnRound = (x, d = 0) => { const f = 10 ** d, v = x * f, r = Math.round(v); return (Math.abs(v % 1) === .5 && r % 2 !== 0 ? r - 1 : r) / f; };   // Python round()
 const lrnSign = v => (v >= 0 ? "+" : "") + v;
-const lrnThousands = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const lrnThousands = (n, sep = ".") => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 const lrnMmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 function lrnTimeline(timeline, me, opp, parts) {
   const out = {}, frames = (timeline && timeline.info && timeline.info.frames) || [];
@@ -1073,67 +1075,99 @@ function gameLearnings(match, timeline, puuid) {
   const obj = (me.damageDealtToObjectives || 0) / Math.max(1, sum("damageDealtToObjectives"));
   const csm = ((me.totalMinionsKilled || 0) + (me.neutralMinionsKilled || 0)) / mins, vpm = (me.visionScore || 0) / mins;
   const cw = (ch.controlWardsPlaced ?? me.detectorWardsPlaced ?? 0) || 0;
-  const T = lrnTimeline(timeline, me, opp, parts), who = LRN_ROLE[role], good = [], bad = [];
-  const add = (l, st, key, title, why, lesson) => l.push({key, s: lrnRound(st, 3), title, why, lesson});
-  const pct = v => lrnRound(v * 100);
+  const T = lrnTimeline(timeline, me, opp, parts), who = LRN_ROLE[role], whoE = LRN_ROLE_EN[role], good = [], bad = [];
+  const add = (l, st, key, title, why, lesson) => l.push({key, s: lrnRound(st, 3), title: title[0], why: why[0], lesson: lesson[0], title_en: title[1], why_en: why[1], lesson_en: lesson[1]});
+  const pct = v => lrnRound(v * 100), en = (x) => LRN_OBJ_EN[x] || x;
   if (role !== "UTILITY") {
-    const r = csm / R.csm, at10 = T.cs10 != null ? ` · ${T.cs10} CS bei 10 Min (Ziel ~${LRN_CS10[role] ?? 60})` : "";
-    if (r >= 1.1) add(good, r - 1, "farm", "Starkes Farmen", `${csm.toFixed(1)} CS/Min – ein guter ${who} liegt bei ~${R.csm}${at10}.`, "Farm-Tempo beibehalten: nach jedem Fight sofort zurück auf Wellen/Camps.");
-    else if (r <= .85) add(bad, 1 - r, "farm", "Zu wenig Farm", `${csm.toFixed(1)} CS/Min statt ~${R.csm}${at10}. Gold fehlt dir für Item-Spikes.`,
-      `Nächstes Game: mindestens ${lrnRound(R.csm * .95, 1)} CS/Min. Zwischen Fights immer die nächste Welle bzw. das nächste Camp nehmen, statt mittig zu warten.`);
+    const r = csm / R.csm, tgt = LRN_CS10[role] ?? 60, at10 = T.cs10 != null ? [` · ${T.cs10} CS bei 10 Min (Ziel ~${tgt})`, ` · ${T.cs10} CS at 10 min (target ~${tgt})`] : ["", ""];
+    if (r >= 1.1) add(good, r - 1, "farm", ["Starkes Farmen", "Strong farming"], [`${csm.toFixed(1)} CS/Min – ein guter ${who} liegt bei ~${R.csm}${at10[0]}.`, `${csm.toFixed(1)} CS/min – a good ${whoE} sits at ~${R.csm}${at10[1]}.`],
+      ["Farm-Tempo beibehalten: nach jedem Fight sofort zurück auf Wellen/Camps.", "Keep the farm pace: after every fight go straight back to waves/camps."]);
+    else if (r <= .85) { const target = lrnRound(R.csm * .95, 1); add(bad, 1 - r, "farm", ["Zu wenig Farm", "Not enough farm"],
+      [`${csm.toFixed(1)} CS/Min statt ~${R.csm}${at10[0]}. Gold fehlt dir für Item-Spikes.`, `${csm.toFixed(1)} CS/min instead of ~${R.csm}${at10[1]}. You lack gold for item spikes.`],
+      [`Nächstes Game: mindestens ${target} CS/Min. Zwischen Fights immer die nächste Welle bzw. das nächste Camp nehmen, statt mittig zu warten.`, `Next game: at least ${target} CS/min. Between fights always take the next wave or camp instead of waiting mid.`]); }
   }
   const gd = T.gd15 ?? T.gd10;
   if (gd != null && opp) {
-    const at = T.gd15 != null ? 15 : 10, csd = T.csd10 != null ? `, ${lrnSign(T.csd10)} CS bei 10` : "";
-    if (gd >= 700) add(good, gd / 1500, "lane", `Lane gegen ${opp.championName} gewonnen`, `${lrnSign(gd)} Gold bei Min ${at} gegen deinen direkten Gegner${csd}.`, "Vorsprung früher in Plates, Objectives oder Ganks auf anderen Lanes umsetzen.");
-    else if (gd <= -700) add(bad, -gd / 1500, "lane", `Lane gegen ${opp.championName} verloren`, `${lrnSign(gd)} Gold bei Min ${at} gegen deinen direkten Gegner${csd}.`,
-      `Nächstes Game: bei Min ${at} höchstens −300 Gold. Gegen ${opp.championName} sicherer farmen und nur traden, wenn seine Hauptfähigkeit auf Cooldown ist.`);
+    const at = T.gd15 != null ? 15 : 10, oc = opp.championName, csd = T.csd10 != null ? [`, ${lrnSign(T.csd10)} CS bei 10`, `, ${lrnSign(T.csd10)} CS at 10`] : ["", ""];
+    if (gd >= 700) add(good, gd / 1500, "lane", [`Lane gegen ${oc} gewonnen`, `Won lane vs ${oc}`], [`${lrnSign(gd)} Gold bei Min ${at} gegen deinen direkten Gegner${csd[0]}.`, `${lrnSign(gd)} gold at min ${at} vs your direct opponent${csd[1]}.`],
+      ["Vorsprung früher in Plates, Objectives oder Ganks auf anderen Lanes umsetzen.", "Turn the lead into plates, objectives or ganks on other lanes sooner."]);
+    else if (gd <= -700) add(bad, -gd / 1500, "lane", [`Lane gegen ${oc} verloren`, `Lost lane vs ${oc}`], [`${lrnSign(gd)} Gold bei Min ${at} gegen deinen direkten Gegner${csd[0]}.`, `${lrnSign(gd)} gold at min ${at} vs your direct opponent${csd[1]}.`],
+      [`Nächstes Game: bei Min ${at} höchstens −300 Gold. Gegen ${oc} sicherer farmen und nur traden, wenn seine Hauptfähigkeit auf Cooldown ist.`, `Next game: at most −300 gold at min ${at}. Farm safer against ${oc} and only trade when their key ability is on cooldown.`]);
   }
   const deaths = T.deaths || [], early = deaths.filter(x => x.t < 600);
   let r = R.d10 / Math.max(.4, d10);
-  if (d <= 2 && mins >= 20) add(good, .5 + (2 - d) * .15, "surv", "Kaum gestorben", `Nur ${d} Tod${d !== 1 ? "e" : ""} in ${lrnRound(mins)} Min – dem Gegner kaum Gold geschenkt.`, "So weiterspielen: Risiko nur eingehen, wenn du Sicht oder Zahlenvorteil hast.");
+  if (d <= 2 && mins >= 20) add(good, .5 + (2 - d) * .15, "surv", ["Kaum gestorben", "Barely died"],
+    [`Nur ${d} Tod${d !== 1 ? "e" : ""} in ${lrnRound(mins)} Min – dem Gegner kaum Gold geschenkt.`, `Only ${d} death${d !== 1 ? "s" : ""} in ${lrnRound(mins)} min – hardly any gold given away.`],
+    ["So weiterspielen: Risiko nur eingehen, wenn du Sicht oder Zahlenvorteil hast.", "Keep playing like this: only take risks with vision or a numbers advantage."]);
   else if (r <= .75) {
     let worst = null; deaths.forEach(x => { if (!worst || x.gold > worst.gold || (x.gold === worst.gold && x.n > worst.n)) worst = x; });
-    const detail = worst ? ` Teuerster Tod bei ${lrnMmss(worst.t)}` + (worst.n >= 2 ? ` gegen ${worst.n} Gegner` : "") + (worst.lost_obj ? `, danach ${worst.lost_obj} für den Gegner` : "") + "." : "";
-    add(bad, 1 - r + (worst && worst.lost_obj ? .15 : 0), "surv", "Zu oft gestorben", `${d} Tode (${d10.toFixed(1)} pro 10 Min, gut wären ≤${R.d10}).${detail}`,
-      `Nächstes Game: höchstens ${Math.max(3, lrnRound(R.d10 * mins / 10))} Tode. Vor jedem Vorstoß kurz prüfen: Wo sind die Gegner, die du nicht siehst?`);
+    const det = worst ? [` Teuerster Tod bei ${lrnMmss(worst.t)}` + (worst.n >= 2 ? ` gegen ${worst.n} Gegner` : "") + (worst.lost_obj ? `, danach ${worst.lost_obj} für den Gegner` : "") + ".",
+      ` Costliest death at ${lrnMmss(worst.t)}` + (worst.n >= 2 ? ` vs ${worst.n} enemies` : "") + (worst.lost_obj ? `, then the enemy took ${en(worst.lost_obj)}` : "") + "."] : ["", ""];
+    const cap = Math.max(3, lrnRound(R.d10 * mins / 10));
+    add(bad, 1 - r + (worst && worst.lost_obj ? .15 : 0), "surv", ["Zu oft gestorben", "Died too often"],
+      [`${d} Tode (${d10.toFixed(1)} pro 10 Min, gut wären ≤${R.d10}).${det[0]}`, `${d} deaths (${d10.toFixed(1)} per 10 min, good is ≤${R.d10}).${det[1]}`],
+      [`Nächstes Game: höchstens ${cap} Tode. Vor jedem Vorstoß kurz prüfen: Wo sind die Gegner, die du nicht siehst?`, `Next game: at most ${cap} deaths. Before every push check: where are the enemies you can't see?`]);
   }
-  if (early.length >= 2 && role !== "JUNGLE") add(bad, .35 + .1 * early.length, "early", "Früh in der Lane gestorben", `${early.length} Tode vor Minute 10 – das kostet Lane-Druck und Farm.`, "Nächstes Game: 0 Tode vor Min 10. Bei fehlendem Gegner-Jungler auf der Map Welle nicht über die Mitte schieben.");
+  if (early.length >= 2 && role !== "JUNGLE") add(bad, .35 + .1 * early.length, "early", ["Früh in der Lane gestorben", "Died early in lane"],
+    [`${early.length} Tode vor Minute 10 – das kostet Lane-Druck und Farm.`, `${early.length} deaths before minute 10 – that costs lane pressure and farm.`],
+    ["Nächstes Game: 0 Tode vor Min 10. Bei fehlendem Gegner-Jungler auf der Map Welle nicht über die Mitte schieben.", "Next game: 0 deaths before min 10. If the enemy jungler is missing from the map, don't push the wave past the middle."]);
   r = kp / R.kp;
-  if (r >= 1.2) add(good, r - 1, "kp", "Bei fast jedem Kill dabei", `${pct(kp)}% Kill-Beteiligung – Ziel für ${who}: ~${pct(R.kp)}%.`, "Weiter so: bei Objective-Fights rechtzeitig da sein.");
-  else if (r <= .75) add(bad, 1 - r, "kp", "Zu selten bei Kämpfen", `${pct(kp)}% Kill-Beteiligung statt ~${pct(R.kp)}%.`, `Nächstes Game: ≥${pct(R.kp)}% Kill-Beteiligung. 60 s vor Drache/Herald mit dem Team gruppieren statt allein zu farmen.`);
+  const kpp = pct(kp), kpr = pct(R.kp);
+  if (r >= 1.2) add(good, r - 1, "kp", ["Bei fast jedem Kill dabei", "Part of almost every kill"], [`${kpp}% Kill-Beteiligung – Ziel für ${who}: ~${kpr}%.`, `${kpp}% kill participation – target for ${whoE}: ~${kpr}%.`],
+    ["Weiter so: bei Objective-Fights rechtzeitig da sein.", "Keep it up: be on time for objective fights."]);
+  else if (r <= .75) add(bad, 1 - r, "kp", ["Zu selten bei Kämpfen", "Too rarely in fights"], [`${kpp}% Kill-Beteiligung statt ~${kpr}%.`, `${kpp}% kill participation instead of ~${kpr}%.`],
+    [`Nächstes Game: ≥${kpr}% Kill-Beteiligung. 60 s vor Drache/Herald mit dem Team gruppieren statt allein zu farmen.`, `Next game: ≥${kpr}% kill participation. Group with your team 60 s before dragon/herald instead of farming alone.`]);
   if (role !== "UTILITY" && role !== "JUNGLE") {
     r = dmg / R.dmg;
-    if (r >= 1.2) add(good, r - 1, "dmg", "Viel Schaden gemacht", `${pct(dmg)}% des Team-Schadens (gut: ~${pct(R.dmg)}%).`, "Gleiche Position in Fights halten: aus sicherer Distanz dauerhaft Schaden machen.");
-    else if (r <= .7) add(bad, 1 - r, "dmg", "Wenig Schaden in Fights", `Nur ${pct(dmg)}% des Team-Schadens (gut: ~${pct(R.dmg)}%).`, "Nächstes Game: in Teamfights früher und länger Schaden machen – Ziel: das nächste erreichbare Ziel, nicht der Tank vorne zuerst.");
+    const dp = pct(dmg), dr = pct(R.dmg);
+    if (r >= 1.2) add(good, r - 1, "dmg", ["Viel Schaden gemacht", "High damage"], [`${dp}% des Team-Schadens (gut: ~${dr}%).`, `${dp}% of team damage (good: ~${dr}%).`],
+      ["Gleiche Position in Fights halten: aus sicherer Distanz dauerhaft Schaden machen.", "Hold the same position in fights: deal damage constantly from a safe distance."]);
+    else if (r <= .7) add(bad, 1 - r, "dmg", ["Wenig Schaden in Fights", "Low damage in fights"], [`Nur ${dp}% des Team-Schadens (gut: ~${dr}%).`, `Only ${dp}% of team damage (good: ~${dr}%).`],
+      ["Nächstes Game: in Teamfights früher und länger Schaden machen – Ziel: das nächste erreichbare Ziel, nicht der Tank vorne zuerst.", "Next game: deal damage earlier and longer in teamfights – hit the nearest reachable target, not the front-line tank first."]);
   }
   const sk = ch.soloKills || 0;
-  if (sk >= 2 && role !== "UTILITY") add(good, .3 + .1 * sk, "solo", `${sk} Solo-Kills`, `Du hast ${sk}× einen Gegner allein besiegt.`, "Gleiche Trades wieder suchen, wenn dein Gegner wichtige Fähigkeiten verbraucht hat.");
+  if (sk >= 2 && role !== "UTILITY") add(good, .3 + .1 * sk, "solo", [`${sk} Solo-Kills`, `${sk} solo kills`], [`Du hast ${sk}× einen Gegner allein besiegt.`, `You beat an opponent one-on-one ${sk}×.`],
+    ["Gleiche Trades wieder suchen, wenn dein Gegner wichtige Fähigkeiten verbraucht hat.", "Look for the same trades when your opponent has used key abilities."]);
   r = vpm / R.vpm;
   const visW = ["UTILITY", "JUNGLE"].includes(role);
-  if (r >= 1.25) add(good, (r - 1) * (visW ? 1.3 : 1), "vis", "Sehr gute Sicht", `${vpm.toFixed(2)} Vision/Min (gut für ${who}: ~${R.vpm}), ${cw} Control Wards.`, "Beibehalten: vor jedem Objective den Fluss und den Eingang zur Grube warden.");
-  else if (r <= .7) add(bad, (1 - r) * (visW ? 1.3 : .8), "vis", "Zu wenig Sicht", `${vpm.toFixed(2)} Vision/Min statt ~${R.vpm}, ${cw} Control Wards.`, `Nächstes Game: pro Back eine Control Ward kaufen und mindestens ${Math.max(2, lrnRound(mins / 8))} platzieren.`);
-  else if (cw === 0 && mins >= 20) add(bad, .3, "cw", "Keine Control Ward", `In ${lrnRound(mins)} Minuten keine einzige Control Ward gesetzt.`, "Nächstes Game: ab dem ersten Back immer eine Control Ward im Inventar.");
+  if (r >= 1.25) add(good, (r - 1) * (visW ? 1.3 : 1), "vis", ["Sehr gute Sicht", "Great vision"],
+    [`${vpm.toFixed(2)} Vision/Min (gut für ${who}: ~${R.vpm}), ${cw} Control Wards.`, `${vpm.toFixed(2)} vision/min (good for ${whoE}: ~${R.vpm}), ${cw} control wards.`],
+    ["Beibehalten: vor jedem Objective den Fluss und den Eingang zur Grube warden.", "Keep it up: ward the river and the pit entrance before every objective."]);
+  else if (r <= .7) { const nw = Math.max(2, lrnRound(mins / 8)); add(bad, (1 - r) * (visW ? 1.3 : .8), "vis", ["Zu wenig Sicht", "Too little vision"],
+    [`${vpm.toFixed(2)} Vision/Min statt ~${R.vpm}, ${cw} Control Wards.`, `${vpm.toFixed(2)} vision/min instead of ~${R.vpm}, ${cw} control wards.`],
+    [`Nächstes Game: pro Back eine Control Ward kaufen und mindestens ${nw} platzieren.`, `Next game: buy a control ward every back and place at least ${nw}.`]); }
+  else if (cw === 0 && mins >= 20) add(bad, .3, "cw", ["Keine Control Ward", "No control ward"], [`In ${lrnRound(mins)} Minuten keine einzige Control Ward gesetzt.`, `Not a single control ward in ${lrnRound(mins)} minutes.`],
+    ["Nächstes Game: ab dem ersten Back immer eine Control Ward im Inventar.", "Next game: always carry a control ward from your first back."]);
   r = obj / R.obj;
-  const ow = role === "JUNGLE" ? 1.2 : role === "TOP" ? .9 : .6;
-  if (r >= 1.3 && role !== "UTILITY") add(good, (r - 1) * ow, "obj", "Starker Objective-Druck", `${pct(obj)}% des Team-Schadens an Türmen und Monstern (gut: ~${pct(R.obj)}%).`, "Weiter nach jedem gewonnenen Fight sofort einen Turm oder Monster nehmen.");
-  else if (r <= .6 && (role === "JUNGLE" || role === "TOP")) add(bad, (1 - r) * ow, "obj", "Wenig Objective-Druck", `Nur ${pct(obj)}% des Team-Schadens an Türmen und Monstern (gut: ~${pct(R.obj)}%).`, "Nächstes Game: nach jedem Kill oder gewonnenen Fight sofort Turm, Plates oder Monster – nicht zurück in den Jungle bzw. die Lane.");
+  const ow = role === "JUNGLE" ? 1.2 : role === "TOP" ? .9 : .6, op = pct(obj), orf = pct(R.obj);
+  if (r >= 1.3 && role !== "UTILITY") add(good, (r - 1) * ow, "obj", ["Starker Objective-Druck", "Strong objective pressure"],
+    [`${op}% des Team-Schadens an Türmen und Monstern (gut: ~${orf}%).`, `${op}% of team damage to towers and monsters (good: ~${orf}%).`],
+    ["Weiter nach jedem gewonnenen Fight sofort einen Turm oder Monster nehmen.", "Keep taking a tower or monster right after every won fight."]);
+  else if (r <= .6 && (role === "JUNGLE" || role === "TOP")) add(bad, (1 - r) * ow, "obj", ["Wenig Objective-Druck", "Little objective pressure"],
+    [`Nur ${op}% des Team-Schadens an Türmen und Monstern (gut: ~${orf}%).`, `Only ${op}% of team damage to towers and monsters (good: ~${orf}%).`],
+    ["Nächstes Game: nach jedem Kill oder gewonnenen Fight sofort Turm, Plates oder Monster – nicht zurück in den Jungle bzw. die Lane.", "Next game: after every kill or won fight go straight for tower, plates or a monster – not back to the jungle or lane."]);
   const plates = ch.turretPlatesTaken || 0;
-  if (plates >= 3 && ["TOP", "MIDDLE", "BOTTOM"].includes(role)) add(good, .25 + .08 * plates, "plates", `${plates} Turm-Plates geholt`, "Frühes Gold, das dein Gegner nicht bekommt.", "Gleiches Muster: bei Lane-Vorteil Welle reinschieben und Plates schlagen.");
-  if ((ch.epicMonsterSteals || 0) >= 1) add(good, .6, "steal", "Objective gestohlen", `${ch.epicMonsterSteals}× ein episches Monster gestohlen.`, "Smite/Burst-Timing klappt – bei Objectives weiter in Reichweite bleiben.");
-  if (role === "JUNGLE") { const inv = ch.enemyJungleMonsterKills || 0; if (inv >= 12) add(good, .3 + inv / 60, "invade", "Gegner-Jungle ausgeraubt", `${inv} Monster im gegnerischen Jungle genommen.`, "Weiter invaden, wenn deine Lanes Prio haben."); }
+  if (plates >= 3 && ["TOP", "MIDDLE", "BOTTOM"].includes(role)) add(good, .25 + .08 * plates, "plates", [`${plates} Turm-Plates geholt`, `${plates} turret plates taken`],
+    ["Frühes Gold, das dein Gegner nicht bekommt.", "Early gold your opponent doesn't get."], ["Gleiches Muster: bei Lane-Vorteil Welle reinschieben und Plates schlagen.", "Same pattern: with lane advantage, shove the wave and hit plates."]);
+  if ((ch.epicMonsterSteals || 0) >= 1) add(good, .6, "steal", ["Objective gestohlen", "Objective stolen"], [`${ch.epicMonsterSteals}× ein episches Monster gestohlen.`, `Stole an epic monster ${ch.epicMonsterSteals}×.`],
+    ["Smite/Burst-Timing klappt – bei Objectives weiter in Reichweite bleiben.", "Smite/burst timing works – keep staying in range at objectives."]);
+  if (role === "JUNGLE") { const inv = ch.enemyJungleMonsterKills || 0; if (inv >= 12) add(good, .3 + inv / 60, "invade", ["Gegner-Jungle ausgeraubt", "Robbed the enemy jungle"],
+    [`${inv} Monster im gegnerischen Jungle genommen.`, `Took ${inv} monsters in the enemy jungle.`], ["Weiter invaden, wenn deine Lanes Prio haben.", "Keep invading when your lanes have priority."]); }
   if ((T.max_lead || 0) >= 3000 && !me.win) {
-    const extra = T.throw_obj ? ` Danach holte der Gegner ${T.throw_obj[0]} (${lrnMmss(T.throw_obj[1])}).` : "";
-    add(bad, .9 + T.max_lead / 10000, "throw", "Vorsprung verspielt", `Dein Team führte bei Min ${T.max_lead_min} mit ${lrnThousands(T.max_lead)} Gold und verlor trotzdem.${extra}`,
-      "Nächstes Game mit Vorsprung: als Gruppe spielen, Baron/Drache nur mit Sicht starten und nach einem Fight-Sieg Türme nehmen statt weiter zu jagen.");
-  } else if ((T.max_def || 0) <= -3000 && me.win) add(good, .7 + -T.max_def / 10000, "comeback", "Comeback geschafft", `Bei Min ${T.max_def_min} lag dein Team ${lrnThousands(Math.abs(T.max_def))} Gold hinten und hat trotzdem gewonnen.`,
-    "Ruhig bleiben, wenn es schlecht läuft: auf Fehler des Gegners warten und gemeinsam auf Objectives spielen.");
+    const extra = T.throw_obj ? [` Danach holte der Gegner ${T.throw_obj[0]} (${lrnMmss(T.throw_obj[1])}).`, ` Then the enemy took ${en(T.throw_obj[0])} (${lrnMmss(T.throw_obj[1])}).`] : ["", ""];
+    add(bad, .9 + T.max_lead / 10000, "throw", ["Vorsprung verspielt", "Threw the lead"],
+      [`Dein Team führte bei Min ${T.max_lead_min} mit ${lrnThousands(T.max_lead)} Gold und verlor trotzdem.${extra[0]}`, `Your team led by ${lrnThousands(T.max_lead, ",")} gold at min ${T.max_lead_min} and still lost.${extra[1]}`],
+      ["Nächstes Game mit Vorsprung: als Gruppe spielen, Baron/Drache nur mit Sicht starten und nach einem Fight-Sieg Türme nehmen statt weiter zu jagen.", "Next game with a lead: play as a group, start Baron/dragon only with vision and take towers after a won fight instead of chasing."]);
+  } else if ((T.max_def || 0) <= -3000 && me.win) add(good, .7 + -T.max_def / 10000, "comeback", ["Comeback geschafft", "Comeback win"],
+    [`Bei Min ${T.max_def_min} lag dein Team ${lrnThousands(Math.abs(T.max_def))} Gold hinten und hat trotzdem gewonnen.`, `Your team was ${lrnThousands(Math.abs(T.max_def), ",")} gold behind at min ${T.max_def_min} and still won.`],
+    ["Ruhig bleiben, wenn es schlecht läuft: auf Fehler des Gegners warten und gemeinsam auf Objectives spielen.", "Stay calm when it goes badly: wait for enemy mistakes and play for objectives together."]);
   good.sort((x, y) => y.s - x.s); bad.sort((x, y) => y.s - x.s);
   const G = good.slice(0, 3), B = bad.slice(0, 3);
-  const lessons = B.slice(0, 2).map(b => ({text: b.lesson, from: b.key, kind: "fix"}));
-  if (G.length) lessons.push({text: G[0].lesson, from: G[0].key, kind: "keep"});
-  B.slice(2).forEach(b => { if (lessons.length < 3) lessons.push({text: b.lesson, from: b.key, kind: "fix"}); });
-  return {v: 1, role, good: G, bad: B, lessons: lessons.slice(0, 3), timeline: Object.keys(T).length > 0};
+  const lesson = (x, kind) => ({text: x.lesson, text_en: x.lesson_en, from: x.key, kind});
+  const lessons = B.slice(0, 2).map(b => lesson(b, "fix"));
+  if (G.length) lessons.push(lesson(G[0], "keep"));
+  B.slice(2).forEach(b => { if (lessons.length < 3) lessons.push(lesson(b, "fix")); });
+  return {v: 2, role, good: G, bad: B, lessons: lessons.slice(0, 3), timeline: Object.keys(T).length > 0};
 }
 function learnBlock(L) {
   if (L === undefined) return `<div class="card lrnm"><div class="skel" style="height:120px"></div></div>`;

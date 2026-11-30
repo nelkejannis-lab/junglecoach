@@ -556,10 +556,29 @@ nav#nav button.act .ic { color:var(--acc); }
 .lrn-i.ok { border-left-color:var(--green); } .lrn-i.no { border-left-color:var(--red); }
 .an-detail .stats .stat { background:none; border:0; border-left:1px solid rgba(255,255,255,.1); border-radius:0; padding:6px 0 6px 14px; box-shadow:none; }
 .mcard-under { display:none; }
+.pf { position:relative; } .pfr { position:absolute; top:5px; left:7px; font-size:10.5px; font-weight:900; letter-spacing:.3px; }
+.pf.w .pfr { color:var(--green); } .pf.l .pfr { color:var(--red); }
 /* one style for every secondary action */
 .seeall { justify-content:center; gap:8px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); color:var(--txt); font-weight:700; padding:11px 16px; }
 /* visible keyboard focus everywhere */
 button:focus-visible, .fitem:focus-visible, .click:focus-visible, a:focus-visible, .gl:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+
+/* friends rail never disappears: narrower from 1380 px, below the page under 1200 px */
+@media (max-width:1380px) {
+  .shell { grid-template-columns:236px minmax(0,1fr) 300px; }
+  .rail { display:flex !important; padding:22px 18px 24px; }
+  .topbar { gap:10px; } .topbar .tsearch { flex:1 1 150px; max-width:240px; min-width:0; } .tright { min-width:0; gap:8px; }
+  .mpill { gap:14px; padding-right:12px; } .mpill .mi:nth-child(n+2) { display:none; }
+  .shell > main { border-radius:32px 0 0 32px; border-right:0; }
+}
+@media (max-width:1199px) {
+  body { overflow:auto; }
+  .shell { height:auto; min-height:100vh; grid-template-columns:236px minmax(0,1fr); grid-template-rows:auto auto; row-gap:18px; align-items:start; }
+  aside { position:sticky; top:20px; align-self:start; grid-row:1 / span 2; }
+  .shell > main { height:auto; overflow:visible; border-radius:32px; border-right:1px solid rgba(255,255,255,.18); }
+  .topbar { position:sticky; top:0; z-index:20; border-radius:32px 32px 0 0; }
+  .rail { grid-column:2; grid-row:2; height:auto; overflow:visible; position:static; border-radius:32px; border:1px solid rgba(255,255,255,.18); }
+}
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style></head>
 <body>
@@ -755,7 +774,7 @@ function renderRail() {
   const tmp = document.createElement("div"); tmp.innerHTML = railHtml(); translateTree(tmp);
   if (!r.firstChild) { r.replaceChildren(...tmp.childNodes); r.classList.add("enter"); setTimeout(() => r.classList.remove("enter"), 1200); } else morph(r, tmp);
   const p = $("#fr-pill"), on = ((friendsData || {}).friends || []).filter(f => (f.presence || {}).status === "ingame").length;
-  if (p) { p.style.display = on ? "" : "none"; p.textContent = on + " im Spiel"; }
+  if (p) { p.style.display = on ? "" : "none"; p.textContent = on + (LANG === "en" ? " in game" : " im Spiel"); }
 }
 function topRight() {
   const ph = state.live ? "InGame" : state.phase || "…";
@@ -1320,11 +1339,12 @@ function gameStatsCard(g) {
 }
 function learningsCard(L, title) {
   if (!L || (!(L.good || []).length && !(L.bad || []).length)) return "";
-  const item = (x, ok) => `<div class="lrn-i ${ok ? "ok" : "no"}"><span class="lrn-ic">${ok ? "✓" : "✕"}</span><div><b>${esc(x.title)}</b><p>${esc(x.why)}</p></div></div>`;
+  const en = LANG === "en", T = (x, k) => (en && x[k + "_en"]) || x[k];   // learnings carry German + English text
+  const item = (x, ok) => `<div class="lrn-i ${ok ? "ok" : "no"}"><span class="lrn-ic">${ok ? "✓" : "✕"}</span><div><b>${esc(T(x, "title"))}</b><p>${esc(T(x, "why"))}</p></div></div>`;
   const col = (list, ok, head, none) => `<div class="lrn-col"><h4 class="${ok ? "green" : "red"}">${head}</h4>${list.length ? list.map(x => item(x, ok)).join("") : `<p class="small muted">${none}</p>`}</div>`;
   return `<div class="card wide lrn"><div class="lrn-head"><h3>${esc(title || "Coaching zu diesem Game")}</h3>${L.timeline ? "" : '<span class="small muted">ohne Timeline – Lane-Phase und Tode nicht ausgewertet</span>'}</div>
     <div class="lrn-grid">${col(L.good || [], true, "Was gut lief", "Nichts stach deutlich positiv heraus.")}${col(L.bad || [], false, "Was schlecht lief", "Keine klaren Schwächen in diesem Game.")}</div>
-    ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc(l.text.replace(/^Beibehalten: /, ""))}</p></div>`).join("")}</div>` : ""}</div>`;
+    ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc(T(l, "text").replace(/^(Beibehalten|Keep it up): /, ""))}</p></div>`).join("")}</div>` : ""}</div>`;
 }
 function deepCard(g) {
   const D = g.deep, clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 6);
@@ -1549,8 +1569,8 @@ function playerHero(A, opts = {}) {
     <div class="pa-bottom">
       <div><div class="pa-h">Champion-Pool</div><table class="pa-tab"><tr><th></th><th>Games</th><th>WR</th><th>KDA</th><th>Score</th></tr>
         ${A.champs.map(c => `<tr><td>${cImg(c.c, 26, 8)} ${esc(c.name)}</td><td>${c.n}</td><td class="${c.wr >= 55 ? "green" : c.wr < 45 ? "red" : ""}">${c.wr}%</td><td>${c.kda}</td><td><b style="color:${c.score ? paCol(+c.score) : "inherit"}">${c.score || "–"}</b></td></tr>`).join("")}</table></div>
-      <div><div class="pa-h">Form · letzte ${A.form.length}</div><div class="pa-form">${A.form.map(f => `<div class="pf ${f.win ? "w" : "l"}" title="${esc(f.c)}">${cImg(f.c, 34, 8)}<b style="color:${f.score != null ? paCol(f.score) : "inherit"}">${f.score != null ? f.score.toFixed(1) : "–"}</b></div>`).join("")}</div>
-        <p class="small muted" style="margin-top:10px">Grün/rot = Sieg/Niederlage · Zahl = Game-Score 1–10 (wie bei den Freunden).</p></div>
+      <div><div class="pa-h">Form · letzte ${A.form.length}</div><div class="pa-form">${A.form.map(f => `<div class="pf ${f.win ? "w" : "l"}" title="${esc(f.c)}"><span class="pfr">${f.win ? (LANG === "en" ? "W" : "S") : (LANG === "en" ? "L" : "N")}</span>${cImg(f.c, 34, 8)}<b style="color:${f.score != null ? paCol(f.score) : "inherit"}">${f.score != null ? f.score.toFixed(1) : "–"}</b></div>`).join("")}</div>
+        <p class="small muted" style="margin-top:10px">Zahl = Game-Score 1–10 (wie bei den Freunden).</p></div>
     </div></div>`;
 }
 const anAll = r => (r.games || []).concat((r.other_games || []).filter(g => g.learnings)).sort((a, b) => gStart(b) - gStart(a));
