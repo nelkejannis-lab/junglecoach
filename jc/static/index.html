@@ -416,7 +416,8 @@ aside:not(:hover) nav#nav .pill:not([style*="none"]) { opacity:1; right:auto; le
   background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(10,14,24,.5)); }
 @media (max-width:1380px) { .shell > main { border-radius:32px; border-right:1px solid rgba(255,255,255,.18); } }
 .shell > main::-webkit-scrollbar, .rail::-webkit-scrollbar { width:8px; }
-.topbar { margin:0 -38px 22px; padding:22px 38px 14px; background:linear-gradient(180deg,rgba(12,17,28,.55),rgba(12,17,28,0)); border-radius:32px 0 0 0; }
+.topbar { margin:0 -38px 22px; padding:20px 38px 14px; background:linear-gradient(180deg,rgba(15,21,34,.97),rgba(13,19,31,.93)); backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
+  border-bottom:1px solid rgba(255,255,255,.07); border-radius:32px 0 0 0; }
 .tsearch input, .tsearch input:focus { background:transparent !important; border:0 !important; box-shadow:none !important; }
 
 /* --- glass cards & controls (inspo: thin bright edge, inner top light) */
@@ -507,6 +508,25 @@ h1 { text-shadow:0 2px 14px rgba(0,0,0,.45); }
 .seeall { display:flex; justify-content:space-between; align-items:center; padding:13px 15px; border-radius:14px; cursor:pointer; font:inherit; font-size:12.5px; color:#c0c3d2;
   background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); transition:background .2s, color .2s; }
 .seeall:hover { background:rgba(255,255,255,.12); color:#fff; } .seeall svg { transition:transform .2s; } .seeall:hover svg { transform:translateX(3px); }
+
+/* --- per-game learnings */
+.lrn-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:14px; } .lrn-head h3 { margin:0; }
+.lrn-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:18px; }
+.lrn-col h4 { margin:0 0 10px; font-size:12px; letter-spacing:.8px; text-transform:uppercase; }
+.lrn-i { display:flex; gap:12px; padding:12px 14px; border-radius:16px; margin-bottom:8px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.08); transition:transform .2s, background .2s; }
+.lrn-i:hover { transform:translateY(-2px); background:rgba(255,255,255,.08); }
+.lrn-i.ok { border-left:3px solid var(--green); } .lrn-i.no { border-left:3px solid var(--red); }
+.lrn-i b { font-size:14px; } .lrn-i p { margin:3px 0 0; font-size:12.5px; color:var(--sec); line-height:1.45; }
+.lrn-ic { width:26px; height:26px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:900; }
+.lrn-i.ok .lrn-ic { background:rgba(52,211,153,.16); color:var(--green); box-shadow:0 0 12px rgba(52,211,153,.25); }
+.lrn-i.no .lrn-ic { background:rgba(251,113,133,.16); color:var(--red); box-shadow:0 0 12px rgba(251,113,133,.25); }
+.lrn-less { margin-top:16px; padding:16px 18px; border-radius:18px; background:linear-gradient(135deg,rgba(45,212,191,.12),rgba(129,140,248,.10)); border:1px solid rgba(45,212,191,.28); }
+.lrn-less h4 { margin:0 0 10px; font-size:14px; }
+.lrn-l { display:flex; gap:12px; align-items:flex-start; padding:6px 0; } .lrn-l p { margin:2px 0 0; font-size:13.5px; line-height:1.45; }
+.lrn-n { width:24px; height:24px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:900; color:#04131a; background:var(--grad); box-shadow:0 4px 12px rgba(45,212,191,.4); }
+.lrn-keep { font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:99px; background:rgba(52,211,153,.16); color:var(--green); margin-right:4px; }
+#main.enter .lrn-i { animation:rise .55s cubic-bezier(.2,.8,.2,1) both; } #main.enter .lrn-i:nth-child(3) { animation-delay:.08s } #main.enter .lrn-i:nth-child(4) { animation-delay:.16s }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style></head>
 <body>
@@ -955,12 +975,12 @@ function matchModal() {
         <td>${r.cs}<div class="muted" style="font-size:11px">${r.cs_min}/Min</div></td><td>${(r.gold / 1000).toFixed(1)}k</td><td>${r.vision}</td>
         <td style="white-space:nowrap">${r.items.map(itemImg).join(" ")}</td></tr>`).join("")}</table></div></div>`;
   };
-  let inner = `<h2 class="title" style="font-size:26px">${esc(d.queue)} · ${d.duration} Min</h2><p class="subtitle" style="margin-bottom:0">${new Date(d.ended * 1000).toLocaleString("de-DE")}</p>` + coachingPanel(d.coaching) + d.teams.map(teamHtml).join("");
+  let inner = `<h2 class="title" style="font-size:26px">${esc(d.queue)} · ${d.duration} Min</h2><p class="subtitle" style="margin-bottom:0">${new Date(d.ended * 1000).toLocaleString("de-DE")}</p>` + coachingPanel(d.coaching) + (d.learnings ? `<div class="grid" style="margin-top:16px">${learningsCard(d.learnings)}</div>` : "") + d.teams.map(teamHtml).join("");
   if (d.analysis) {
     const g = Object.assign({}, d.analysis, {clips: null});
     inner += `<div class="grid" style="margin-top:20px">${deepCard(g)}</div>`;
   } else if (d.analysis_error) inner += `<p class="small red">Analyse nicht möglich: ${esc(d.analysis_error)}</p>`;
-  else inner += `<p class="small muted" style="margin-top:16px">Die Deep-Analyse gibt es für deine eigenen Jungle-Games.</p>`;
+  else if (!d.learnings) inner += `<p class="small muted" style="margin-top:16px">Die Deep-Analyse gibt es für deine eigenen Jungle-Games.</p>`;
   return wrap(inner);
 }
 function searchProfile() { profQuery = $("#p_q").value.trim(); profQueue = ""; profData = null; loadProfile(); }
@@ -1254,6 +1274,15 @@ function sessionsCards() {
   return sessions.map(se => card(`Clips · ${se.champion || "Game"}`, new Date(se.start_wall * 1000).toLocaleString("de-DE") +
     ` · ${(se.clips || []).filter(c => (c.kind || "mistake") === "mistake").length} Fehler · ${(se.clips || []).filter(c => c.kind === "review").length} Prüfen · ${(se.clips || []).filter(c => c.kind === "highlight").length} Highlights`, clipPlayer(se.id, se.clips), true)).join("");
 }
+// per-game coaching: top 3 good / top 3 bad (with the reason) + learnings for the next game (jc/learnings.py)
+function learningsCard(L, title) {
+  if (!L || (!(L.good || []).length && !(L.bad || []).length)) return "";
+  const item = (x, ok) => `<div class="lrn-i ${ok ? "ok" : "no"}"><span class="lrn-ic">${ok ? "✓" : "✕"}</span><div><b>${esc(x.title)}</b><p>${esc(x.why)}</p></div></div>`;
+  const col = (list, ok, head, none) => `<div class="lrn-col"><h4 class="${ok ? "green" : "red"}">${head}</h4>${list.length ? list.map(x => item(x, ok)).join("") : `<p class="small muted">${none}</p>`}</div>`;
+  return `<div class="card wide lrn"><div class="lrn-head"><h3>${esc(title || "Coaching zu diesem Game")}</h3>${L.timeline ? "" : '<span class="small muted">ohne Timeline – Lane-Phase und Tode nicht ausgewertet</span>'}</div>
+    <div class="lrn-grid">${col(L.good || [], true, "Was gut lief", "Nichts stach deutlich positiv heraus.")}${col(L.bad || [], false, "Was schlecht lief", "Keine klaren Schwächen in diesem Game.")}</div>
+    ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc(l.text.replace(/^Beibehalten: /, ""))}</p></div>`).join("")}</div>` : ""}</div>`;
+}
 function deepCard(g) {
   const D = g.deep, clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 6);
   return card(`Deep-Analyse · ${g.champion} vs ${g.enemy_jungler}`, "Punkte 1–10 je Bereich, verglichen mit Richtwerten für Jungler.", `
@@ -1479,17 +1508,19 @@ function playerHero(A, opts = {}) {
         <p class="small muted" style="margin-top:10px">Grün/rot = Sieg/Niederlage · Zahl = Game-Score 1–10 (wie bei den Freunden).</p></div>
     </div></div>`;
 }
+const anAll = r => (r.games || []).concat((r.other_games || []).filter(g => g.learnings)).sort((a, b) => gStart(b) - gStart(a));
 function gamesPanel(r) {
-  const per = 10, pages = Math.ceil(r.games.length / per), from = anPage * per;
-  const list = r.games.slice(from, from + per).map((g, j) => { const i = from + j, sc = g.deep ? g.deep.categories.reduce((t, c) => t + c.score, 0) / g.deep.categories.length / 10 : null;
+  const all = anAll(r);
+  const per = 10, pages = Math.ceil(all.length / per), from = anPage * per;
+  const list = all.slice(from, from + per).map((g, j) => { const i = from + j, sc = g.deep ? g.deep.categories.reduce((t, c) => t + c.score, 0) / g.deep.categories.length / 10 : null;
     return `<div class="gl ${i === selGame ? "sel" : ""} ${g.win ? "w" : "l"}" onclick="selGame=${i};replayMin=15;selClip=null;render()">
-      ${cImg(g.champion, 34, 9)}<div style="flex:1;min-width:0"><b>${esc(g.champion)}</b> <span class="muted small">vs ${esc(g.enemy_jungler)}</span>
+      ${cImg(g.champion, 34, 9)}<div style="flex:1;min-width:0"><b>${esc(g.champion)}</b> <span class="muted small">vs ${esc(g.enemy_jungler || g.enemy || "?")}</span>${g.role && g.role !== "JUNGLE" ? ` <span class="rolechip">${esc(ROLE_DE[g.role] || g.role)}</span>` : ""}
       <div class="small muted">${g.win ? '<span class="green">Sieg</span>' : '<span class="red">Niederlage</span>'} · ${esc(g.kda)} · ${gStart(g) ? ago(gStart(g)) : ""}${g.clips ? " · 🎬" : ""}</div></div>
       ${sc != null ? `<span class="spill" style="color:${paCol(sc)};border-color:${paCol(sc)}55">${Math.max(1, sc).toFixed(1)}</span>` : ""}</div>`; }).join("");
-  const g = r.games[selGame];
+  const g = all[selGame];
   return `<div class="card wide an-split"><div class="an-list">${list}
       ${pages > 1 ? `<div class="pager"><button class="btn sec" ${anPage ? "" : "disabled"} onclick="anPage--;render()">‹</button><span class="small muted">${LANG === "en" ? "Page" : "Seite"} ${anPage + 1} / ${pages}</span><button class="btn sec" ${anPage < pages - 1 ? "" : "disabled"} onclick="anPage++;render()">›</button></div>` : ""}</div>
-    <div class="an-detail">${g && g.deep ? deepCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
+    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g && g.learnings ? learningsCard(g.learnings, `Coaching · ${g.champion} vs ${g.enemy || "?"}`) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
 }
 function renderAnalyse() {
   const r = reviewData;
@@ -1498,7 +1529,7 @@ function renderAnalyse() {
   const check = `<button class="btn" style="width:100%;margin-top:12px" onclick="loadReview()">${r ? "Games neu prüfen lassen" : "Games prüfen lassen"}</button><div class="small muted" style="margin-top:6px;text-align:center">${esc(msg.review || "Deep-Analyse deiner Ranked-Games mit Fehlern und Clips")}</div>`;
   let h = A ? playerHero(A, {action: check}) : card("Spieler-Analyse", "", profLoading || !profData ? `<div class="skel" style="height:220px"></div>` : empty("📊", "Noch zu wenig Games", `Spiel ein paar Games – ab 3 Games gibt's deine Analyse.${check}`), true);
   const s = r && r.summary;
-  const tabs = [["games", `Games${r ? " (" + r.games.length + ")" : ""}`], ["deaths", "Tode"], ["clips", `Clips${sessions.length ? " (" + sessions.length + ")" : ""}`]];
+  const tabs = [["games", `Games${r ? " (" + anAll(r).length + ")" : ""}`], ["deaths", "Tode"], ["clips", `Clips${sessions.length ? " (" + sessions.length + ")" : ""}`]];
   h += `<div class="card wide an-tabs"><div class="seg">${tabs.map(([k, l]) => `<button class="${anTab === k ? "on" : ""}" onclick="anTab='${k}';render()">${l}</button>`).join("")}</div>
     ${s && s.games ? `<div class="an-sum"><span><b>${s.winrate}%</b> WR</span><span><b class="${col(s.avg_gold_diff_10)}">${sign(s.avg_gold_diff_10)}</b> Gold @10</span><span><b>${s.avg_jungle_cs_5}</b> CS @5</span><span><b>${esc(s.objectives_pre20)}</b> Obj. vor 20'</span></div>` : ""}</div>`;
   if (anTab === "games") {

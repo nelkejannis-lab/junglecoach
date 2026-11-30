@@ -423,6 +423,16 @@ def match_detail(api_key, platform, match_id, puuid, gd=None):
            "ended": (info.get("gameEndTimestamp") or info.get("gameCreation", 0)) / 1000,
            "teams": [dict(teams[k], team_id=k) for k in sorted(teams)], "version": gd.version if gd else None}
     me = next((p for p in info["participants"] if p["puuid"] == puuid), None)
+    if me and info.get("gameDuration", 0) >= 600:   # per-game coaching for every role
+        try:
+            from .learnings import game_learnings
+            try:
+                tl_l = _timeline(api, match_id)
+            except Exception:
+                tl_l = None
+            out["learnings"] = game_learnings(m, tl_l, puuid)
+        except Exception:
+            out["learnings"] = None
     if me and me.get("teamPosition") == "JUNGLE" and info.get("gameDuration", 0) >= 600:
         try:
             from . import deep, review

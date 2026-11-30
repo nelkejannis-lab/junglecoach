@@ -23,10 +23,12 @@ class IncrementalReviewTest(unittest.TestCase):
                 return {"metadata": {"matchId": mid}, "info": {"gameDuration": 1800, "gameStartTimestamp": 1, "participants": [
                     {"puuid": "me", "teamPosition": "TOP", "teamId": 100, "championName": "Gwen", "win": True,
                      "kills": 1, "deaths": 1, "assists": 1}]}}
-        prev = {"games": [], "other_games": [{"match_id": m, "champion": "Gwen", "role": "TOP", "stats": {}} for m in ("M1", "M2")]}
+        prev = {"games": [], "other_games": [{"match_id": m, "champion": "Gwen", "role": "TOP", "stats": {}, "learnings": None} for m in ("M1", "M2")]}
         with mock.patch.object(review, "RiotAPI", API):
             r = review.run("k", "euw1", "a#b", prev=prev)
-        self.assertEqual([c for c in calls if "/matches/" in c and not c.endswith("ids")], ["/lol/match/v5/matches/M3"])
+        # only the one new game is downloaded (match + timeline for its learnings) – the known ones are reused
+        self.assertEqual([c for c in calls if "/matches/" in c and not c.endswith("ids")],
+                         ["/lol/match/v5/matches/M3", "/lol/match/v5/matches/M3/timeline"])
         self.assertEqual([g["match_id"] for g in r["other_games"]], ["M3", "M2", "M1"])
 
 

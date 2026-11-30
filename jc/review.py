@@ -210,10 +210,10 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
     ids = api.get(f"/lol/match/v5/matches/by-puuid/{puuid}/ids", {"queue": queue, "count": count})
     known = {}
     for g in (prev or {}).get("games", []):
-        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 4:  # older analyses are redone once
+        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5:  # older analyses are redone once (v5: learnings)
             known[g["match_id"]] = ("jg", g)
     for g in (prev or {}).get("other_games", []):
-        if g.get("match_id"):
+        if g.get("match_id") and "learnings" in g:   # games from before the per-game learnings are redone once
             known[g["match_id"]] = ("other", g)
     games, others = [], []
     new_ids = [m for m in ids if m not in known]
@@ -236,10 +236,19 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
         stats = metrics_of(me, info.get("gameDuration", 0))
         if role != "JUNGLE":
             opp = next((o for o in info["participants"] if o["teamId"] != me["teamId"] and o.get("teamPosition") == role), None)
+            try:   # per-game coaching (top 3 good / bad + learnings) for every role, timeline when available
+                from .learnings import game_learnings
+                try:
+                    tl_o = api.get(f"/lol/match/v5/matches/{mid}/timeline")
+                except Exception:
+                    tl_o = None
+                learn = game_learnings(m, tl_o, puuid)
+            except Exception:
+                learn = None
             others.append({"match_id": mid, "champion": me["championName"], "role": role, "win": me["win"],
                            "kda": f"{me['kills']}/{me['deaths']}/{me['assists']}", "game_start": start,
                            "duration": info.get("gameDuration", 0), "stats": stats,
-                           "enemy": opp["championName"] if opp else "?"})
+                           "enemy": opp["championName"] if opp else "?", "learnings": learn})
             continue
         tl = api.get(f"/lol/match/v5/matches/{mid}/timeline")
         r = review_match(m, tl, puuid)

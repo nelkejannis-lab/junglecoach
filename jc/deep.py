@@ -317,8 +317,14 @@ def deep_analyze(match, timeline, puuid):
     else:
         cats, advice = {}, {}
     ranked = sorted(cats.items(), key=lambda kv: kv[1])
+    from .learnings import game_learnings
+    try:
+        learn = game_learnings(match, timeline, puuid)
+    except Exception:   # never let the coaching text break the analysis
+        learn = None
     return {
-        "v": 4, "score_version": SCORE_VERSION,
+        "learnings": learn,
+        "v": 5, "score_version": SCORE_VERSION,
         "game_start": info.get("gameStartTimestamp", info.get("gameCreation", 0)) / 1000,
         "categories": [{"name": k, "score": v, "grade": _grade(v)} for k, v in cats.items()],
         "overall": _grade((shared["score"] - 1) / 9 * 100) if shared else "–",
