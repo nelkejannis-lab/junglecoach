@@ -80,3 +80,32 @@ class LearningsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LearningsJsTests(unittest.TestCase):
+    def test_js_matches_python(self):
+        import json, os, shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node missing")
+        html = open(os.path.join(os.path.dirname(__file__), "..", "server", "public", "m", "index.html"), encoding="utf-8").read()
+        consts = html[html.index("const GS_Q = "):html.index("const GS_W = ")]
+        a = html.index("const LRN_CS10 = ")
+        b = html.index("\n}\n", html.index("function gameLearnings(")) + 3
+        lead = lambda m: 4000 if 15 <= m <= 20 else -2000 if m > 25 else 0
+        cases = [
+            build("BOTTOM", me={"totalMinionsKilled": 150, "deaths": 9, "challenges": {"controlWardsPlaced": 2, "soloKills": 3}}, lead=lead,
+                  deaths=(200, 400, 700, 900, 1100, 1300, 1500, 1600, 1700)),
+            build("MIDDLE", my_gold_step=330, opp_gold_step=430),
+            build("UTILITY", me={"totalMinionsKilled": 20, "visionScore": 80, "deaths": 2, "assists": 18}, win=True),
+            build("JUNGLE", me={"neutralMinionsKilled": 190, "totalMinionsKilled": 20, "damageDealtToObjectives": 30000,
+                                "challenges": {"enemyJungleMonsterKills": 20, "epicMonsterSteals": 1, "controlWardsPlaced": 0}}, win=True,
+                  lead=lambda m: -4000 if 10 <= m <= 14 else 3000 if m > 25 else 0),
+            build("TOP", minutes=24, me={"deaths": 1, "challenges": {"turretPlatesTaken": 5, "soloKills": 2}}, my_gold_step=480),
+        ]
+        cases.append((cases[1][0], None))
+        js = consts + html[a:b] + f"\nconst C = {json.dumps(cases)};\nconsole.log(JSON.stringify(C.map(([m, t]) => gameLearnings(m, t, 'me'))));"
+        out = json.loads(subprocess.run([node, "-"], input=js, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        strip = lambda r: {**r, "good": [{k: v for k, v in x.items() if k != "s"} for x in r["good"]], "bad": [{k: v for k, v in x.items() if k != "s"} for x in r["bad"]]}
+        for (m, t), j in zip(cases, out):
+            self.assertEqual(strip(learnings.game_learnings(m, t, "me")), strip(j))

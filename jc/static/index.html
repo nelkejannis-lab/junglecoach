@@ -416,7 +416,7 @@ aside:not(:hover) nav#nav .pill:not([style*="none"]) { opacity:1; right:auto; le
   background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(10,14,24,.5)); }
 @media (max-width:1380px) { .shell > main { border-radius:32px; border-right:1px solid rgba(255,255,255,.18); } }
 .shell > main::-webkit-scrollbar, .rail::-webkit-scrollbar { width:8px; }
-.topbar { margin:0 -38px 22px; padding:20px 38px 14px; background:linear-gradient(180deg,rgba(15,21,34,.97),rgba(13,19,31,.93)); backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
+.topbar { margin:0 -38px 22px; padding:20px 38px 14px; background:#0f1522; backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
   border-bottom:1px solid rgba(255,255,255,.07); border-radius:32px 0 0 0; }
 .tsearch input, .tsearch input:focus { background:transparent !important; border:0 !important; box-shadow:none !important; }
 
@@ -527,6 +527,39 @@ h1 { text-shadow:0 2px 14px rgba(0,0,0,.45); }
 .lrn-n { width:24px; height:24px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:900; color:#04131a; background:var(--grad); box-shadow:0 4px 12px rgba(45,212,191,.4); }
 .lrn-keep { font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:99px; background:rgba(52,211,153,.16); color:var(--green); margin-right:4px; }
 #main.enter .lrn-i { animation:rise .55s cubic-bezier(.2,.8,.2,1) both; } #main.enter .lrn-i:nth-child(3) { animation-delay:.08s } #main.enter .lrn-i:nth-child(4) { animation-delay:.16s }
+
+/* ===== Design-laws pass (1.16.6) ===== */
+/* nav: always icon + label (labels were only on hover) */
+.shell { grid-template-columns:236px minmax(0,1fr) 344px; }
+@media (max-width:1380px) { .shell { grid-template-columns:236px minmax(0,1fr); } }
+aside, aside:hover { width:218px; background:rgba(255,255,255,.07); box-shadow:0 24px 50px -8px rgba(0,0,0,.55); }
+aside .logo > div, aside .nsec, nav#nav button .lbl, nav#nav .pill, .side-status #stxt, .side-status #rec { opacity:1; }
+aside .nsec { height:22px; padding:8px 14px 2px; }
+aside:not(:hover) nav#nav .pill:not([style*="none"]) { right:10px; left:auto; top:auto; }
+nav#nav button { gap:12px; } nav#nav button:hover { transform:none; }
+/* one standout per view: active nav quiet, the primary button is the only accent fill */
+nav#nav button.act, nav#nav button.act:hover { background:rgba(255,255,255,.12); color:#fff; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); transform:none; }
+nav#nav button.act .ic { color:var(--acc); }
+.btn { box-shadow:0 8px 22px -8px rgba(0,0,0,.55); }
+.lrn-n { background:rgba(255,255,255,.1); color:var(--txt); box-shadow:none; border:1px solid rgba(255,255,255,.18); }
+.mcard { background:linear-gradient(140deg,rgba(45,212,191,.22),rgba(129,140,248,.18)); border:1px solid rgba(255,255,255,.14); box-shadow:0 12px 28px -12px rgba(0,0,0,.6); }
+.mcard::before { display:none; } .mcard::after { animation:none; left:-60%; transition:left .8s cubic-bezier(.2,.8,.2,1); } .mcard-wrap:hover .mcard::after { left:140%; }
+/* simple shapes: one edge + one shadow, no glows */
+.card, .card:hover { box-shadow:0 10px 30px -14px rgba(0,0,0,.5); }
+.lrn-i.ok .lrn-ic, .lrn-i.no .lrn-ic { box-shadow:none; }
+.fav i.ingame, .gib .ndot { box-shadow:none; }
+.shell > main, .rail { box-shadow:0 35px 85px -12px rgba(0,0,0,.7); }
+/* max two nested regions: content inside the analyse split is not boxed again */
+.an-detail > .card { background:none; border:0; box-shadow:none; padding:4px 4px 0; backdrop-filter:none; }
+.an-detail > .card + .card { margin-top:18px; padding-top:20px; border-top:1px solid rgba(255,255,255,.08); border-radius:0; }
+.lrn-i, .lrn-i:hover { background:none; border:0; border-left:3px solid; border-radius:0; box-shadow:none; padding:4px 0 4px 14px; margin-bottom:14px; transform:none; }
+.lrn-i.ok { border-left-color:var(--green); } .lrn-i.no { border-left-color:var(--red); }
+.an-detail .stats .stat { background:none; border:0; border-left:1px solid rgba(255,255,255,.1); border-radius:0; padding:6px 0 6px 14px; box-shadow:none; }
+.mcard-under { display:none; }
+/* one style for every secondary action */
+.seeall { justify-content:center; gap:8px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); color:var(--txt); font-weight:700; padding:11px 16px; }
+/* visible keyboard focus everywhere */
+button:focus-visible, .fitem:focus-visible, .click:focus-visible, a:focus-visible, .gl:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style></head>
 <body>
@@ -697,20 +730,19 @@ function railHtml() {
   const online = fl.filter(f => ["online", "ingame"].includes(st(f))).length, ingame = fl.some(f => st(f) === "ingame");
   const mp = (myProf || {}).profile || {};
   const own = !profQuery && profData && !profData.error ? profData : null, solo = own && own.ranks && own.ranks.solo;
-  const tag = solo ? rankTxt(solo) : esc(ROLE_DE[cfg.main_role] || cfg.main_role || "Rolle wählen") + (main ? " · Main " + esc(main) : "");
+  const tag = esc(ROLE_DE[cfg.main_role] || cfg.main_role || "Rolle wählen") + (main ? " · Main " + esc(main) : "");   // rank lives in the header capsule
   const order = {ingame: 0, online: 1, away: 2};
   const list = fl.slice().sort((a, b) => (order[st(a)] ?? 3) - (order[st(b)] ?? 3)).slice(0, 5);
   const act = (v, ic, lbl) => `<button class="ract" onclick="go('${v}')"><span>${svgIcon(ic, 19)}</span><small>${lbl}</small></button>`;
-  return `<div class="rhead"><button class="gib" title="Freunde" onclick="go('friends')">${svgIcon("bell", 17)}${ingame ? '<i class="ndot"></i>' : ""}</button>
-      <button class="gib" title="Einstellungen" onclick="go('settings')">${svgIcon("more", 17)}</button></div>
+  return `<div class="rhead"><button class="gib" title="Freunde" aria-label="Freunde" onclick="go('friends')">${svgIcon("friends", 17)}${ingame ? '<i class="ndot"></i>' : ""}</button>
+      <button class="gib" title="Einstellungen" aria-label="Einstellungen" onclick="go('settings')">${svgIcon("settings", 17)}</button></div>
     <div class="rme"><div class="rav">${avatarHtml(mp.avatar, 64, main)}</div><span class="rtag">${tag}</span><h3>${esc(mp.name || (cfg.riot_id || "Kein Account").split("#")[0])}</h3></div>
-    <div class="racts">${act("coach", "coach", "Coach")}${act("select", "select", "Champ Select")}${act("analyse", "analyse", "Analyse")}${act("friends", "plus", "Freund +")}</div>
     <div class="mcard-wrap"><div class="mcard-under"></div><div class="mcard">
       <div class="mtop"><span class="mlogo">MOOSI</span><span class="mmood">${esc(t)}</span></div>
       <div class="mbody"><p>${esc(txt)}</p>${moosi(mood, 74)}</div></div></div>
     <div class="rfr"><h4>Freunde <span class="cnt">${online} online · ${fl.length}</span></h4>
       ${list.map(f => { const s2 = st(f), sub = playingTxt(f) || esc(PRES[s2] || "Offline");
-        return `<div class="fitem" onclick='openFriend(${JSON.stringify(f.riot_id)})'>
+        return `<div class="fitem" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick='openFriend(${JSON.stringify(f.riot_id)})'>
         <div class="fav">${f.jc && f.jc.avatar ? avatarHtml(f.jc.avatar, 40) : f.top && f.top[0] ? cImg(f.top[0], 40, 20) : profIcon(f.icon)}<i class="${s2}"></i></div>
         <div class="fdet"><b>${esc((f.jc && f.jc.name) || f.riot_id.split("#")[0])}</b><small>${sub}</small></div>
         <div class="fbadge">${s2 === "ingame" ? '<span class="bdg live">Im Spiel</span>' : f.rank ? `<span class="bdg">${rankTxt(f.rank).replace(/ · .*/, "")}</span>` : f.loading ? '<span class="muted">…</span>' : ""}
@@ -735,8 +767,8 @@ function topRight() {
     const own = !profQuery && profData && !profData.error ? profData : null, A = own ? playerAnalysis(anRows()) : null, solo = own && own.ranks && own.ranks.solo;
     if (A || solo) mx = `<div class="mpill">
       <div class="mi"><span class="mic">${svgIcon("ranked", 15)}</span><div><small>Rang</small><b>${solo ? rankTxt(solo) : "Unranked"}</b></div></div>
-      ${A ? `<div class="mi"><span class="mic">${svgIcon("coach", 15)}</span><div><small>Moosi-Score</small><b>${A.score != null ? A.score.toFixed(1) : "–"}<span class="muted"> /10</span></b></div></div>
-      <div class="mi"><span class="mic">${svgIcon("analyse", 15)}</span><div><small>Winrate · ${A.n}</small><b class="${A.wr >= 50 ? "green" : "red"}">${A.wr}%</b></div></div>` : ""}</div>`;
+      ${A && view !== "analyse" ? `<div class="mi"><span class="mic">${svgIcon("coach", 15)}</span><div><small>Moosi-Score</small><b>${A.score != null ? A.score.toFixed(1) : "–"}<span class="muted"> /10</span></b></div></div>` : ""}
+      ${A ? `<div class="mi"><span class="mic">${svgIcon("analyse", 15)}</span><div><small>Winrate · ${A.n}</small><b class="${A.wr >= 50 ? "green" : "red"}">${A.wr}%</b></div></div>` : ""}</div>`;
   } catch (e) { mx = ""; }
   return `${mx}${state.recording ? '<div class="tpill rec"><span class="dot rec"></span>REC</div>' : ""}
     <div class="tpill"><span class="dot ${on ? "on" : ""}"></span>${esc(label)}</div>
@@ -1493,9 +1525,11 @@ function analysisRadar(A,tier){
   const has=axes.every(x=>x.target!==null);
   const num=v=>v.toLocaleString("de-DE",{maximumFractionDigits:2});
   const labels=axes.map((x,i)=>{const [a,b]=point(i,1.14);return '<text x="'+a+'" y="'+b+'" dominant-baseline="middle" text-anchor="middle" fill="currentColor" font-size="13">'+esc(x.label)+'</text>'}).join("");
+  const tagAt=(vals,txt,col)=>{let k=0;vals.forEach((v,i)=>{if(v>vals[k])k=i});const [a,b]=point(k,Math.min(1.02,vals[k]+.1));return '<text x="'+a+'" y="'+b+'" text-anchor="middle" font-size="12.5" font-weight="800" fill="'+col+'" paint-order="stroke" stroke="#0b1120" stroke-width="4">'+txt+'</text>'};
+  const tagOwn=tagAt(axes.map(x=>x.you),"Du","#2dd4bf"), tagGoal=has?tagAt(axes.map(x=>x.target),esc(next[0]+next.slice(1).toLowerCase()),"#c8b4ff"):"";
   const focus=has?axes.slice().sort((a,b)=>(b.target-b.you)-(a.target-a.you))[0]:null;
   const note=focus&&focus.target>focus.you?'<p><b>Größter Abstand · '+esc(focus.key==="deaths"?"Tode pro Match":focus.label)+'</b><br>Du: '+num(focus.own)+' · '+next+': '+num(focus.goal)+'</p>':"";
-  return '<figure style="margin:8px auto;text-align:center"><svg role="img" aria-label="Rollenvergleich" viewBox="0 0 500 390" style="display:block;width:100%;max-width:630px;margin:auto">'+[.25,.5,.75,1].map(v=>poly(axes.map(()=>v),'fill="none" stroke="currentColor" opacity=".15"')).join("")+poly(axes.map(x=>x.you),'fill="#20c7bf" fill-opacity=".22" stroke="#20c7bf" stroke-width="3"')+(has?poly(axes.map(x=>x.target),'fill="none" stroke="#c8b4ff" stroke-width="3" stroke-dasharray="7 5"'):"")+labels+'</svg><figcaption>Türkis: deine letzten '+A.radarRows.length+' Rollen-Matches · '+(has?'Gestrichelt: '+next+'-Lobbys ('+ref.n+' Referenzmatches)':next?'Keine Vergleichsdaten für '+next:tier==="CHALLENGER"?'Höchste Elo erreicht':'Solo/Duo-Rang fehlt')+'</figcaption></figure>'+note;
+  return '<figure style="margin:8px auto;text-align:center"><svg role="img" aria-label="Rollenvergleich" viewBox="0 0 500 390" style="display:block;width:100%;max-width:630px;margin:auto">'+[.25,.5,.75,1].map(v=>poly(axes.map(()=>v),'fill="none" stroke="currentColor" opacity=".15"')).join("")+poly(axes.map(x=>x.you),'fill="#20c7bf" fill-opacity=".22" stroke="#20c7bf" stroke-width="3"')+(has?poly(axes.map(x=>x.target),'fill="none" stroke="#c8b4ff" stroke-width="3" stroke-dasharray="7 5"'):"")+labels+tagOwn+tagGoal+'</svg><figcaption>Deine letzten '+A.radarRows.length+' Rollen-Matches'+(has?' · Vergleich: '+next+'-Lobbys ('+ref.n+' Matches)':next?' · keine Vergleichsdaten für '+next:tier==="CHALLENGER"?' · höchste Elo erreicht':' · Solo/Duo-Rang fehlt')+'</figcaption></figure>'+note;
 }
 function playerHero(A, opts = {}) {
   const sk = A.skills.map(x => `<div class="sk" title="${esc(x.what)}"><div class="skl"><b>${esc(x.label)}</b></div>
@@ -1537,21 +1571,22 @@ function renderAnalyse() {
   const r = reviewData;
   if (!profData && !profLoading) loadProfile().then(() => view === "analyse" && render());
   const A = playerAnalysis(anRows());
-  const check = `<button class="btn" style="width:100%;margin-top:12px" onclick="loadReview()">${r ? "Games neu prüfen lassen" : "Games prüfen lassen"}</button><div class="small muted" style="margin-top:6px;text-align:center">${esc(msg.review || "Deep-Analyse deiner Ranked-Games mit Fehlern und Clips")}</div>`;
-  let h = A ? playerHero(A, {action: check}) : card("Spieler-Analyse", "", profLoading || !profData ? `<div class="skel" style="height:220px"></div>` : empty("📊", "Noch zu wenig Games", `Spiel ein paar Games – ab 3 Games gibt's deine Analyse.${check}`), true);
+  const check = `<button class="btn" style="${r ? "width:100%;" : ""}margin-top:12px" onclick="loadReview()">${r ? "Games neu prüfen lassen" : "Games prüfen lassen"}</button><div class="small muted" style="margin-top:6px;text-align:center">${esc(msg.review || "Deine letzten Ranked-Games · dauert ca. 1–2 Minuten")}</div>`;
+  const hero = A ? playerHero(A, {action: r ? check : ""}) : card("Spieler-Analyse", "", profLoading || !profData ? `<div class="skel" style="height:220px"></div>` : empty("📊", "Noch zu wenig Games", `Spiel ein paar Games – ab 3 Games gibt's deine Analyse.`), true);
+  let h = "";
   const s = r && r.summary;
   const tabs = [["games", `Games${r ? " (" + anAll(r).length + ")" : ""}`], ["deaths", "Tode"], ["clips", `Clips${sessions.length ? " (" + sessions.length + ")" : ""}`]];
   h += `<div class="card wide an-tabs"><div class="seg">${tabs.map(([k, l]) => `<button class="${anTab === k ? "on" : ""}" onclick="anTab='${k}';render()">${l}</button>`).join("")}</div>
     ${s && s.games ? `<div class="an-sum"><span><b>${s.winrate}%</b> WR</span><span><b class="${col(s.avg_gold_diff_10)}">${sign(s.avg_gold_diff_10)}</b> Gold @10</span><span><b>${s.avg_jungle_cs_5}</b> CS @5</span><span><b>${esc(s.objectives_pre20)}</b> Obj. vor 20'</span></div>` : ""}</div>`;
   if (anTab === "games") {
-    const ctaShown = A || (profData && !profLoading);   // the hero card already carries the button
-    if (!r) h += card("", "", empty("🔍", "Noch keine Games geprüft", `<p>Moosi prüft deine letzten Ranked-Games Minute für Minute: Tode, Objectives, Ganks.</p>${ctaShown ? `<p class="small muted">Starte oben mit „Games prüfen lassen“.</p>` : `<button class="btn" onclick="loadReview()">Games prüfen lassen</button>`}`), true);
+    if (!r) h += card("", "", empty("🔍", "Noch keine Games geprüft", `<p>Moosi prüft deine letzten Ranked-Games Minute für Minute: Tode, Objectives, Ganks – und sagt dir pro Game, was gut und was schlecht lief.</p>${check}`), true);
     else {
       if ((s.tips || []).length) h += `<div class="card wide tipbar"><b>👉 Wichtigste Änderung:</b> ${esc(s.tips[0])}</div>`;
       h += gamesPanel(r);
     }
   } else if (anTab === "deaths") h += r ? deathCompareCard(r.games) || card("", "", empty("💀", "Keine Todesdaten", "Lass deine Games prüfen."), true) : card("", "", empty("💀", "Noch keine Games geprüft", ""), true);
   else h += sessionsCards();
+  h += hero;   // the long-term player analysis comes after the per-game coaching (most visits are about the last game)
   return page("Analyse", "Deine Spieler-Analyse wie bei op.gg & Mobalytics – plus Deep-Analyse jedes Games mit Fehlern und Clips.", h);
 }
 

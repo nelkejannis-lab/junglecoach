@@ -329,6 +329,14 @@ body::after { content:""; position:fixed; z-index:-1; pointer-events:none; width
 @keyframes rise { from { opacity:0; transform:translateY(18px) scale(.985); filter:blur(4px); } to { opacity:1; transform:none; filter:none; } }
 #app { padding-bottom:calc(var(--safe-b) + 110px); }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
+/* per-game learnings (phone) */
+.lrnm h3 { margin:0 0 10px; font-size:17px; } .lrnm h4 { margin:14px 0 8px; font-size:11.5px; letter-spacing:.8px; text-transform:uppercase; }
+.lrnm .li { border-left:3px solid; padding:2px 0 2px 12px; margin-bottom:12px; } .lrnm .li.ok { border-color:var(--green); } .lrnm .li.no { border-color:var(--red); }
+.lrnm .li b { font-size:14.5px; } .lrnm .li p { margin:3px 0 0; font-size:13px; color:var(--sec); line-height:1.45; }
+.lrnm .ll { margin-top:14px; padding:14px; border-radius:16px; background:rgba(45,212,191,.08); border:1px solid rgba(45,212,191,.22); } .lrnm .ll h4 { margin:0 0 8px; text-transform:none; letter-spacing:0; font-size:14px; }
+.lrnm .lx { display:flex; gap:10px; padding:5px 0; } .lrnm .lx span { width:22px; height:22px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); }
+.lrnm .lx p { margin:1px 0 0; font-size:13.5px; line-height:1.45; } .lrnm em { font-style:normal; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:99px; background:rgba(52,211,153,.16); color:var(--green); }
 </style></head>
 <body>
 <div id="app"></div>
@@ -1013,9 +1021,134 @@ const sImg = id => SPELL[id] ? `<img src="${DD()}/img/spell/${SPELL[id]}.png" de
 const POS = {TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "ADC", UTILITY: "Support"};
 const POS_ORDER = {TOP: 0, JUNGLE: 1, MIDDLE: 2, BOTTOM: 3, UTILITY: 4};
 const QUEUE = {420: "Solo/Duo", 440: "Flex", 400: "Normal", 430: "Normal", 450: "ARAM", 490: "Quickplay", 1700: "Arena", 1900: "URF"};
+
+// ---- per-game coaching: top 3 good / top 3 bad + learnings. Same logic as jc/learnings.py (shared test in tests/test_learnings.py)
+const LRN_CS10 = {TOP: 70, MIDDLE: 75, BOTTOM: 75, JUNGLE: 55};
+const LRN_ROLE = {TOP: "Top", JUNGLE: "Jungler", MIDDLE: "Mid", BOTTOM: "ADC", UTILITY: "Support", NONE: "Spieler"};
+const LRN_OBJ = {DRAGON: "Drache", BARON_NASHOR: "Baron", RIFTHERALD: "Herald", HORDE: "Grubs", ATAKHAN: "Atakhan", ELDER_DRAGON: "Elder"};
+const lrnRound = (x, d = 0) => { const f = 10 ** d, v = x * f, r = Math.round(v); return (Math.abs(v % 1) === .5 && r % 2 !== 0 ? r - 1 : r) / f; };   // Python round()
+const lrnSign = v => (v >= 0 ? "+" : "") + v;
+const lrnThousands = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const lrnMmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+function lrnTimeline(timeline, me, opp, parts) {
+  const out = {}, frames = (timeline && timeline.info && timeline.info.frames) || [];
+  if (frames.length < 2) return out;
+  const pid = me.participantId, team = me.teamId;
+  const mates = parts.filter(p => p.teamId === team).map(p => p.participantId), foes = parts.filter(p => p.teamId !== team).map(p => p.participantId);
+  const pf = (m, w) => frames[Math.min(m, frames.length - 1)].participantFrames[String(w)] || {};
+  const cs = (m, w) => (pf(m, w).minionsKilled || 0) + (pf(m, w).jungleMinionsKilled || 0);
+  if (frames.length > 10) {
+    out.cs10 = cs(10, pid);
+    if (opp) { out.gd10 = (pf(10, pid).totalGold || 0) - (pf(10, opp.participantId).totalGold || 0); out.csd10 = out.cs10 - cs(10, opp.participantId); }
+  }
+  if (frames.length > 15 && opp) out.gd15 = (pf(15, pid).totalGold || 0) - (pf(15, opp.participantId).totalGold || 0);
+  const diff = frames.map((_, m) => mates.reduce((t, p) => t + (pf(m, p).totalGold || 0), 0) - foes.reduce((t, p) => t + (pf(m, p).totalGold || 0), 0));
+  let hi = 0, lo = 0;
+  diff.forEach((v, m) => { if (v >= diff[hi]) hi = m; if (v < diff[lo]) lo = m; });
+  Object.assign(out, {max_lead: diff[hi], max_lead_min: hi, max_def: diff[lo], max_def_min: lo, final_diff: diff[diff.length - 1]});
+  const events = frames.flatMap(f => f.events || []);
+  const enemyObjs = events.filter(e => e.type === "ELITE_MONSTER_KILL" && e.killerTeamId !== team);
+  out.deaths = events.filter(e => e.type === "CHAMPION_KILL" && e.victimId === pid).map(e => {
+    const t = e.timestamp / 1000, lost = enemyObjs.find(o => o.timestamp / 1000 - t >= 0 && o.timestamp / 1000 - t <= 90);
+    return {t, n: 1 + (e.assistingParticipantIds || []).length, gold: (e.bounty || 0) + (e.shutdownBounty || 0), lost_obj: lost ? (LRN_OBJ[lost.monsterType] || lost.monsterType) : null};
+  });
+  if (out.max_lead >= 3000) {
+    const t0 = out.max_lead_min * 60, sw = enemyObjs.find(o => o.timestamp / 1000 >= t0 && o.timestamp / 1000 <= t0 + 600 && ["BARON_NASHOR", "ELDER_DRAGON", "DRAGON"].includes(o.monsterType));
+    if (sw) out.throw_obj = [LRN_OBJ[sw.monsterType] || sw.monsterType, sw.timestamp / 1000];
+  }
+  return out;
+}
+function gameLearnings(match, timeline, puuid) {
+  const info = (match && match.info) || {}, parts = info.participants || [], me = parts.find(p => p.puuid === puuid);
+  if (!me || ["ARAM", "CHERRY"].includes(info.gameMode) || (info.queueId != null && !GS_Q.has(info.queueId))) return null;
+  const mins = Math.max(1, (info.gameDuration || 0) / 60);
+  if (mins < 10) return null;
+  const role = GS_REF[me.teamPosition] ? me.teamPosition : "NONE", R = GS_REF[role], ch = me.challenges || {};
+  const team = parts.filter(p => p.teamId === me.teamId);
+  const opp = role !== "NONE" ? parts.find(p => p.teamId !== me.teamId && p.teamPosition === me.teamPosition) : null;
+  const sum = (f) => team.reduce((t, p) => t + (p[f] || 0), 0);
+  const tk = Math.max(1, sum("kills")), k = me.kills || 0, d = me.deaths || 0, a = me.assists || 0;
+  const kp = (k + a) / tk, d10 = d / mins * 10;
+  const dmg = (me.totalDamageDealtToChampions || 0) / Math.max(1, sum("totalDamageDealtToChampions"));
+  const obj = (me.damageDealtToObjectives || 0) / Math.max(1, sum("damageDealtToObjectives"));
+  const csm = ((me.totalMinionsKilled || 0) + (me.neutralMinionsKilled || 0)) / mins, vpm = (me.visionScore || 0) / mins;
+  const cw = (ch.controlWardsPlaced ?? me.detectorWardsPlaced ?? 0) || 0;
+  const T = lrnTimeline(timeline, me, opp, parts), who = LRN_ROLE[role], good = [], bad = [];
+  const add = (l, st, key, title, why, lesson) => l.push({key, s: lrnRound(st, 3), title, why, lesson});
+  const pct = v => lrnRound(v * 100);
+  if (role !== "UTILITY") {
+    const r = csm / R.csm, at10 = T.cs10 != null ? ` · ${T.cs10} CS bei 10 Min (Ziel ~${LRN_CS10[role] ?? 60})` : "";
+    if (r >= 1.1) add(good, r - 1, "farm", "Starkes Farmen", `${csm.toFixed(1)} CS/Min – ein guter ${who} liegt bei ~${R.csm}${at10}.`, "Farm-Tempo beibehalten: nach jedem Fight sofort zurück auf Wellen/Camps.");
+    else if (r <= .85) add(bad, 1 - r, "farm", "Zu wenig Farm", `${csm.toFixed(1)} CS/Min statt ~${R.csm}${at10}. Gold fehlt dir für Item-Spikes.`,
+      `Nächstes Game: mindestens ${lrnRound(R.csm * .95, 1)} CS/Min. Zwischen Fights immer die nächste Welle bzw. das nächste Camp nehmen, statt mittig zu warten.`);
+  }
+  const gd = T.gd15 ?? T.gd10;
+  if (gd != null && opp) {
+    const at = T.gd15 != null ? 15 : 10, csd = T.csd10 != null ? `, ${lrnSign(T.csd10)} CS bei 10` : "";
+    if (gd >= 700) add(good, gd / 1500, "lane", `Lane gegen ${opp.championName} gewonnen`, `${lrnSign(gd)} Gold bei Min ${at} gegen deinen direkten Gegner${csd}.`, "Vorsprung früher in Plates, Objectives oder Ganks auf anderen Lanes umsetzen.");
+    else if (gd <= -700) add(bad, -gd / 1500, "lane", `Lane gegen ${opp.championName} verloren`, `${lrnSign(gd)} Gold bei Min ${at} gegen deinen direkten Gegner${csd}.`,
+      `Nächstes Game: bei Min ${at} höchstens −300 Gold. Gegen ${opp.championName} sicherer farmen und nur traden, wenn seine Hauptfähigkeit auf Cooldown ist.`);
+  }
+  const deaths = T.deaths || [], early = deaths.filter(x => x.t < 600);
+  let r = R.d10 / Math.max(.4, d10);
+  if (d <= 2 && mins >= 20) add(good, .5 + (2 - d) * .15, "surv", "Kaum gestorben", `Nur ${d} Tod${d !== 1 ? "e" : ""} in ${lrnRound(mins)} Min – dem Gegner kaum Gold geschenkt.`, "So weiterspielen: Risiko nur eingehen, wenn du Sicht oder Zahlenvorteil hast.");
+  else if (r <= .75) {
+    let worst = null; deaths.forEach(x => { if (!worst || x.gold > worst.gold || (x.gold === worst.gold && x.n > worst.n)) worst = x; });
+    const detail = worst ? ` Teuerster Tod bei ${lrnMmss(worst.t)}` + (worst.n >= 2 ? ` gegen ${worst.n} Gegner` : "") + (worst.lost_obj ? `, danach ${worst.lost_obj} für den Gegner` : "") + "." : "";
+    add(bad, 1 - r + (worst && worst.lost_obj ? .15 : 0), "surv", "Zu oft gestorben", `${d} Tode (${d10.toFixed(1)} pro 10 Min, gut wären ≤${R.d10}).${detail}`,
+      `Nächstes Game: höchstens ${Math.max(3, lrnRound(R.d10 * mins / 10))} Tode. Vor jedem Vorstoß kurz prüfen: Wo sind die Gegner, die du nicht siehst?`);
+  }
+  if (early.length >= 2 && role !== "JUNGLE") add(bad, .35 + .1 * early.length, "early", "Früh in der Lane gestorben", `${early.length} Tode vor Minute 10 – das kostet Lane-Druck und Farm.`, "Nächstes Game: 0 Tode vor Min 10. Bei fehlendem Gegner-Jungler auf der Map Welle nicht über die Mitte schieben.");
+  r = kp / R.kp;
+  if (r >= 1.2) add(good, r - 1, "kp", "Bei fast jedem Kill dabei", `${pct(kp)}% Kill-Beteiligung – Ziel für ${who}: ~${pct(R.kp)}%.`, "Weiter so: bei Objective-Fights rechtzeitig da sein.");
+  else if (r <= .75) add(bad, 1 - r, "kp", "Zu selten bei Kämpfen", `${pct(kp)}% Kill-Beteiligung statt ~${pct(R.kp)}%.`, `Nächstes Game: ≥${pct(R.kp)}% Kill-Beteiligung. 60 s vor Drache/Herald mit dem Team gruppieren statt allein zu farmen.`);
+  if (role !== "UTILITY" && role !== "JUNGLE") {
+    r = dmg / R.dmg;
+    if (r >= 1.2) add(good, r - 1, "dmg", "Viel Schaden gemacht", `${pct(dmg)}% des Team-Schadens (gut: ~${pct(R.dmg)}%).`, "Gleiche Position in Fights halten: aus sicherer Distanz dauerhaft Schaden machen.");
+    else if (r <= .7) add(bad, 1 - r, "dmg", "Wenig Schaden in Fights", `Nur ${pct(dmg)}% des Team-Schadens (gut: ~${pct(R.dmg)}%).`, "Nächstes Game: in Teamfights früher und länger Schaden machen – Ziel: das nächste erreichbare Ziel, nicht der Tank vorne zuerst.");
+  }
+  const sk = ch.soloKills || 0;
+  if (sk >= 2 && role !== "UTILITY") add(good, .3 + .1 * sk, "solo", `${sk} Solo-Kills`, `Du hast ${sk}× einen Gegner allein besiegt.`, "Gleiche Trades wieder suchen, wenn dein Gegner wichtige Fähigkeiten verbraucht hat.");
+  r = vpm / R.vpm;
+  const visW = ["UTILITY", "JUNGLE"].includes(role);
+  if (r >= 1.25) add(good, (r - 1) * (visW ? 1.3 : 1), "vis", "Sehr gute Sicht", `${vpm.toFixed(2)} Vision/Min (gut für ${who}: ~${R.vpm}), ${cw} Control Wards.`, "Beibehalten: vor jedem Objective den Fluss und den Eingang zur Grube warden.");
+  else if (r <= .7) add(bad, (1 - r) * (visW ? 1.3 : .8), "vis", "Zu wenig Sicht", `${vpm.toFixed(2)} Vision/Min statt ~${R.vpm}, ${cw} Control Wards.`, `Nächstes Game: pro Back eine Control Ward kaufen und mindestens ${Math.max(2, lrnRound(mins / 8))} platzieren.`);
+  else if (cw === 0 && mins >= 20) add(bad, .3, "cw", "Keine Control Ward", `In ${lrnRound(mins)} Minuten keine einzige Control Ward gesetzt.`, "Nächstes Game: ab dem ersten Back immer eine Control Ward im Inventar.");
+  r = obj / R.obj;
+  const ow = role === "JUNGLE" ? 1.2 : role === "TOP" ? .9 : .6;
+  if (r >= 1.3 && role !== "UTILITY") add(good, (r - 1) * ow, "obj", "Starker Objective-Druck", `${pct(obj)}% des Team-Schadens an Türmen und Monstern (gut: ~${pct(R.obj)}%).`, "Weiter nach jedem gewonnenen Fight sofort einen Turm oder Monster nehmen.");
+  else if (r <= .6 && (role === "JUNGLE" || role === "TOP")) add(bad, (1 - r) * ow, "obj", "Wenig Objective-Druck", `Nur ${pct(obj)}% des Team-Schadens an Türmen und Monstern (gut: ~${pct(R.obj)}%).`, "Nächstes Game: nach jedem Kill oder gewonnenen Fight sofort Turm, Plates oder Monster – nicht zurück in den Jungle bzw. die Lane.");
+  const plates = ch.turretPlatesTaken || 0;
+  if (plates >= 3 && ["TOP", "MIDDLE", "BOTTOM"].includes(role)) add(good, .25 + .08 * plates, "plates", `${plates} Turm-Plates geholt`, "Frühes Gold, das dein Gegner nicht bekommt.", "Gleiches Muster: bei Lane-Vorteil Welle reinschieben und Plates schlagen.");
+  if ((ch.epicMonsterSteals || 0) >= 1) add(good, .6, "steal", "Objective gestohlen", `${ch.epicMonsterSteals}× ein episches Monster gestohlen.`, "Smite/Burst-Timing klappt – bei Objectives weiter in Reichweite bleiben.");
+  if (role === "JUNGLE") { const inv = ch.enemyJungleMonsterKills || 0; if (inv >= 12) add(good, .3 + inv / 60, "invade", "Gegner-Jungle ausgeraubt", `${inv} Monster im gegnerischen Jungle genommen.`, "Weiter invaden, wenn deine Lanes Prio haben."); }
+  if ((T.max_lead || 0) >= 3000 && !me.win) {
+    const extra = T.throw_obj ? ` Danach holte der Gegner ${T.throw_obj[0]} (${lrnMmss(T.throw_obj[1])}).` : "";
+    add(bad, .9 + T.max_lead / 10000, "throw", "Vorsprung verspielt", `Dein Team führte bei Min ${T.max_lead_min} mit ${lrnThousands(T.max_lead)} Gold und verlor trotzdem.${extra}`,
+      "Nächstes Game mit Vorsprung: als Gruppe spielen, Baron/Drache nur mit Sicht starten und nach einem Fight-Sieg Türme nehmen statt weiter zu jagen.");
+  } else if ((T.max_def || 0) <= -3000 && me.win) add(good, .7 + -T.max_def / 10000, "comeback", "Comeback geschafft", `Bei Min ${T.max_def_min} lag dein Team ${lrnThousands(Math.abs(T.max_def))} Gold hinten und hat trotzdem gewonnen.`,
+    "Ruhig bleiben, wenn es schlecht läuft: auf Fehler des Gegners warten und gemeinsam auf Objectives spielen.");
+  good.sort((x, y) => y.s - x.s); bad.sort((x, y) => y.s - x.s);
+  const G = good.slice(0, 3), B = bad.slice(0, 3);
+  const lessons = B.slice(0, 2).map(b => ({text: b.lesson, from: b.key, kind: "fix"}));
+  if (G.length) lessons.push({text: G[0].lesson, from: G[0].key, kind: "keep"});
+  B.slice(2).forEach(b => { if (lessons.length < 3) lessons.push({text: b.lesson, from: b.key, kind: "fix"}); });
+  return {v: 1, role, good: G, bad: B, lessons: lessons.slice(0, 3), timeline: Object.keys(T).length > 0};
+}
+function learnBlock(L) {
+  if (L === undefined) return `<div class="card lrnm"><div class="skel" style="height:120px"></div></div>`;
+  if (!L || (!L.good.length && !L.bad.length)) return "";
+  const it = (x, ok) => `<div class="li ${ok ? "ok" : "no"}"><b>${esc(x.title)}</b><p>${esc(x.why)}</p></div>`;
+  return `<div class="card lrnm"><h3>Coaching zu diesem Game</h3>
+    ${L.good.length ? `<h4 class="green">Was gut lief</h4>${L.good.map(x => it(x, true)).join("")}` : ""}
+    ${L.bad.length ? `<h4 class="red">Was schlecht lief</h4>${L.bad.map(x => it(x, false)).join("")}` : ""}
+    ${L.lessons.length ? `<div class="ll"><h4>Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lx"><span>${i + 1}</span><p>${l.kind === "keep" ? '<em>Beibehalten</em> ' : ""}${esc(l.text.replace(/^Beibehalten: /, ""))}</p></div>`).join("")}</div>` : ""}</div>`;
+}
+
+const TLC = {};
 async function getCoachingInput(id) {
   const m = await match(id);
-  const timeline = await riot(REGION(platform()), `/lol/match/v5/matches/${id}/timeline`);
+  const timeline = TLC[id] || (TLC[id] = await riot(REGION(platform()), `/lol/match/v5/matches/${id}/timeline`));
   return {info:m.info,timeline};
 }
 async function openMatch(id, puuid) {
@@ -1023,6 +1156,9 @@ async function openMatch(id, puuid) {
   S.sheet = sheet;
   render();
   history.pushState({sheet:1}, "");
+  getCoachingInput(id).then(({timeline}) => { sheet.learnings = gameLearnings(MATCH[id], timeline, puuid); })
+    .catch(() => { try { sheet.learnings = gameLearnings(MATCH[id], null, puuid); } catch { sheet.learnings = null; } })
+    .then(() => { if (S.sheet === sheet) render(); });
   try { sheet.coaching = await coachingMatch(id, puuid); } catch { sheet.coaching = false; }
   if (S.sheet === sheet) render();
 }
@@ -1110,6 +1246,7 @@ function matchSheet() {
     </div>
     <div class="stats six">${stat(cs(me), `CS · ${(cs(me) / min).toFixed(1)}/min`)}${stat(k(me.goldEarned), `Gold · ${Math.round(me.goldEarned / min)}/min`)}${stat(me.visionScore, `Vision · ${me.detectorWardsPlaced ?? 0} CW`)}
       ${stat(kp + "%", "Kill-Beteil.")}${stat(dmgShare + "%", "Schaden-Anteil")}${stat(((me.kills + me.assists) / Math.max(1, me.deaths)).toFixed(1), "KDA")}</div>
+    ${learnBlock(S.sheet.learnings)}
     ${coachingPanel(S.sheet.coaching)}
     <div class="teams2">${team(mine)}${team(mine === 100 ? 200 : 100)}</div>
     <p class="muted small" style="margin:12px 2px">Platz und Score 1–10 aus Kill-Beteiligung, KDA, Schaden-, Gold- und Tank-Anteil, CS, Vision und Objectives – je Rolle gewichtet. Kein offizieller Riot-Wert. Spieler antippen für Rang und letzte Games.</p>
