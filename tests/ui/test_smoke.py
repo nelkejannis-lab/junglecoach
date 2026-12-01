@@ -51,7 +51,10 @@ def _review():
     others = [{"match_id": "EUW1_A", "champion": "Jinx", "role": "BOTTOM", "win": False, "kda": "4/9/6", "enemy": "Caitlyn", "duration": 1800,
                "game_start": now - 9000, "stats": {"cs10": 58, "kp": 47, "dmg_share": 21, "dpm": 610, "gpm": 398, "vpm": .8, "cw": 2}, "learnings": l1},
               {"match_id": "EUW1_B", "champion": "Jinx", "role": "BOTTOM", "win": True, "kda": "6/2/8", "enemy": "Caitlyn", "duration": 1800,
-               "game_start": now - 600, "stats": {"cs10": 66, "kp": 58, "dmg_share": 27, "dpm": 690, "gpm": 430, "vpm": .9, "cw": 3}, "learnings": l2}]
+               "game_start": now - 600, "stats": {"cs10": 66, "kp": 58, "dmg_share": 27, "dpm": 690, "gpm": 430, "vpm": .9, "cw": 3}, "learnings": l2,
+               "deaths": [{"t": 905, "zone": "jungle_enemy", "zone_de": "im Gegner-Jungle", "zone_en": "in the enemy jungle", "enemies": 3,
+                           "killer": "Viego", "lvl_diff": -2, "cost": ["Drache"], "cost_en": ["Dragon"], "severity": 3,
+                           "lesson": "Im Gegner-Jungle nur mit Prio deiner Lanes und Sicht.", "lesson_en": "Only enter the enemy jungle with lane priority and vision."}]}]
     learnings.follow_up([{"start": g["game_start"], "role": g["role"], "learnings": g["learnings"]} for g in others])
     return {"games": [], "other_games": others, "account": "Gercool#EUW", "summary": {"tips": []}}
 

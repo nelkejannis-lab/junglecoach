@@ -165,8 +165,6 @@ def analyze(gd, data, timers=None, preset_lookup=None):
         warnings = []
         if lvl >= 3 and t < 300 and not seen:
             warnings.append("Gegner-Jungler Lvl 3+ ohne Aktion → Gank-Fenster offen, Lanes warnen.")
-        if lvl >= 6:
-            warnings.append("Gegner-Jungler hat Ult (Lvl 6+).")
         if seen and t - seen[-1]["t"] < 45 and seen[-1]["where"] not in ("gestorben", "?"):
             # kill participation only – the Live Client API has no positions, so no "safe side" promise
             warnings.append(f"An Kill gegen {seen[-1]['where']} beteiligt (vor {int(t - seen[-1]['t'])} s) – "

@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from .gamescore import SR_QUEUES
 
 REGION_ROUTING = {"euw1": "europe", "eun1": "europe", "tr1": "europe", "ru": "europe",
                   "na1": "americas", "br1": "americas", "la1": "americas", "la2": "americas",
@@ -197,7 +198,22 @@ def review_match(match, timeline, puuid):
     }
 
 
-def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=None):
+def _deaths(match, timeline, puuid):
+    try:
+        from .deaths import death_context
+        return death_context(match, timeline, puuid)
+    except Exception:  # noqa: BLE001 - never lose a game because of the death analysis
+        return []
+
+
+def _mid_num(mid):
+    try:
+        return int(str(mid).rsplit("_", 1)[-1])
+    except ValueError:
+        return 0
+
+
+def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=None):
     """Analyses the recent ranked games: jungle games in depth (timeline), games in other roles
     with their detail values – so the coach sees everything you play.
     prev: the last result – games analysed before are reused, only new games are loaded."""
@@ -207,14 +223,25 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
     name, tag = riot_id.split("#", 1)
     acct = api.get(f"/riot/account/v1/accounts/by-riot-id/{urllib.parse.quote(name)}/{urllib.parse.quote(tag)}")
     puuid = acct["puuid"]
-    ids = api.get(f"/lol/match/v5/matches/by-puuid/{puuid}/ids", {"queue": queue, "count": count})
+    if queue:
+        ids = api.get(f"/lol/match/v5/matches/by-puuid/{puuid}/ids", {"queue": queue, "count": count})
+    else:   # solo, flex and normal games on Summoner's Rift – the latest game must always show up
+        ids = []
+        for typ in ("ranked", "normal"):
+            try:
+                ids += api.get(f"/lol/match/v5/matches/by-puuid/{puuid}/ids", {"type": typ, "count": count})
+            except Exception:  # noqa: BLE001
+                pass
+        ids = sorted(dict.fromkeys(ids), key=_mid_num, reverse=True)[:count]
+    skipped = set((prev or {}).get("skipped", []))   # ARAM, remakes … – never downloaded twice
+    ids = [m for m in ids if m not in skipped]
     known = {}
     for g in (prev or {}).get("games", []):
         lv = ((g.get("deep") or {}).get("learnings") or {"v": 3}).get("v", 0)
-        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5 and lv >= 3:  # older analyses are redone once (learning loop)
+        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5 and lv >= 3 and "deaths" in g:  # older analyses are redone once (learning loop)
             known[g["match_id"]] = ("jg", g)
     for g in (prev or {}).get("other_games", []):
-        if g.get("match_id") and "learnings" in g and (g["learnings"] is None or g["learnings"].get("v", 0) >= 3):   # redo once for the learning loop
+        if g.get("match_id") and "learnings" in g and "deaths" in g and (g["learnings"] is None or g["learnings"].get("v", 0) >= 3):   # redo once for the learning loop
             known[g["match_id"]] = ("other", g)
     games, others = [], []
     new_ids = [m for m in ids if m not in known]
@@ -229,8 +256,9 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
         done += 1
         m = api.get(f"/lol/match/v5/matches/{mid}")
         info = m["info"]
-        if info.get("gameDuration", 0) < 5 * 60:
-            continue  # remake
+        if info.get("gameDuration", 0) < 5 * 60 or info.get("queueId", 0) not in SR_QUEUES:
+            skipped.add(mid)
+            continue  # remake or not Summoner's Rift
         me = next(p for p in info["participants"] if p["puuid"] == puuid)
         role = me.get("teamPosition") or ""
         start = info.get("gameStartTimestamp", info.get("gameCreation", 0)) / 1000
@@ -249,7 +277,9 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
             others.append({"match_id": mid, "champion": me["championName"], "role": role, "win": me["win"],
                            "kda": f"{me['kills']}/{me['deaths']}/{me['assists']}", "game_start": start,
                            "duration": info.get("gameDuration", 0), "stats": stats,
-                           "enemy": opp["championName"] if opp else "?", "learnings": learn})
+                           "enemy": opp["championName"] if opp else "?", "learnings": learn,
+                           "deaths": _deaths(m, tl_o, puuid),
+                           "queue": info.get("queueId", 0)})
             continue
         tl = api.get(f"/lol/match/v5/matches/{mid}/timeline")
         r = review_match(m, tl, puuid)
@@ -259,6 +289,8 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
             r["duration"] = info.get("gameDuration", 0)
             r["stats"] = stats
             r["role"] = "JUNGLE"
+            r["deaths"] = _deaths(m, tl, puuid)
+            r["queue"] = info.get("queueId", 0)
             games.append(r)
     newest = lambda g: -(g.get("game_start") or (g.get("deep") or {}).get("game_start") or 0)
     games.sort(key=newest)   # latest game on top
@@ -270,7 +302,8 @@ def run(api_key, platform, riot_id, count=30, queue=420, progress=None, prev=Non
         follow_up(entries)
     except Exception:
         pass
-    return {"games": games, "other_games": others, "summary": summarize(games)}
+    return {"games": games, "other_games": others, "summary": summarize(games), "skipped": sorted(skipped)[-200:],
+            "ids": ids}
 
 
 def summarize(games):

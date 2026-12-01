@@ -1,6 +1,6 @@
 ; Inno Setup script – builds Moosi-Setup.exe
 #define AppName "Moosi"
-#define AppVersion "1.17.1"
+#define AppVersion "1.18.0"
 #define AppExe "Moosi.exe"
 
 [Setup]

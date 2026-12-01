@@ -90,3 +90,91 @@ class LoopbackAudio:
             self._wav.close()
         self.ok = False
         return True
+
+
+def helper_exe():
+    """moosi-audio.exe (process loopback, built in CI) – next to the app or in native/."""
+    import os
+    import sys
+    here = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+    for p in (os.path.join(here, "moosi-audio.exe"), os.path.join(here, "_internal", "moosi-audio.exe"),
+              os.path.join(here, "..", "native", "moosi-audio.exe")):
+        if os.path.isfile(p):
+            return os.path.abspath(p)
+    return None
+
+
+def game_pid(names=("League of Legends.exe",)):
+    """PID of the running game client (not the launcher – that is where voice/chat sounds come from)."""
+    import subprocess
+    import sys
+    if sys.platform != "win32":
+        return None
+    for n in names:
+        try:
+            out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {n}", "/FO", "CSV", "/NH"], capture_output=True,
+                                 text=True, timeout=5, creationflags=0x08000000).stdout
+        except Exception:  # noqa: BLE001
+            continue
+        for line in out.splitlines():
+            parts = [x.strip('"') for x in line.split('","')]
+            if len(parts) > 1 and parts[0].lower() == n.lower() and parts[1].isdigit():
+                return int(parts[1])
+    return None
+
+
+class GameAudio:
+    """Only the sound of League of Legends (WASAPI process loopback via moosi-audio.exe).
+    Discord, Spotify, the client's chat sounds etc. stay out of the recording."""
+
+    def __init__(self, path):
+        self.path = path
+        self.proc = None
+        self.error = None
+
+    def start(self):
+        import subprocess
+        exe, pid = helper_exe(), game_pid()
+        if not exe or not pid:
+            self.error = "kein Audio-Helfer" if not exe else "Spiel-Prozess nicht gefunden"
+            return False
+        try:
+            self.proc = subprocess.Popen([exe, str(pid), self.path], stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         creationflags=0x08000000)
+        except OSError as e:
+            self.error = str(e)
+            return False
+        time.sleep(0.6)   # activation fails fast on old Windows (< 10 2004)
+        if self.proc.poll() is not None:
+            self.error = (self.proc.stderr.read() or b"").decode(errors="ignore").strip() or f"exit {self.proc.returncode}"
+            self.proc = None
+            return False
+        return True
+
+    def stop(self):
+        if not self.proc:
+            return False
+        try:
+            self.proc.stdin.write(b"q")
+            self.proc.stdin.close()
+            self.proc.wait(timeout=10)
+        except Exception:  # noqa: BLE001
+            try:
+                self.proc.kill()
+            except Exception:  # noqa: BLE001
+                pass
+        self.proc = None
+        return True
+
+
+def make_audio(path, mode="game"):
+    """mode: 'game' = only League (default), 'all' = everything you hear, 'off'."""
+    if mode in (False, "off", None):
+        return None
+    if mode in (True, "game"):
+        a = GameAudio(path)
+        if a.start():
+            return a
+        return None   # never fall back to the whole PC sound: chat/Discord in clips is worse than no sound
+    a = LoopbackAudio(path)
+    return a if a.start() else None

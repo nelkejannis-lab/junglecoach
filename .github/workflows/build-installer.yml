@@ -38,11 +38,15 @@ jobs:
         run: |
           python -m pip install playwright
           python -m playwright install chromium
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build game-audio helper (process loopback – only League's sound in clips)
+        shell: cmd
+        run: cd native && cl /nologo /EHsc /O2 /std:c++17 /DUNICODE /D_UNICODE moosi-audio.cpp /link ole32.lib mmdevapi.lib uuid.lib /OUT:moosi-audio.exe
       - run: python -m unittest discover tests
       - run: node --test server/test/*.test.js
       - run: >
           python -m PyInstaller --noconfirm --clean --windowed --name Moosi --icon assets\icon.ico
-          --add-data "jc\static;jc\static" --add-data "config.json;."
+          --add-data "jc\static;jc\static" --add-data "config.json;." --add-binary "native\moosi-audio.exe;."
           --collect-all webview --collect-all imageio_ffmpeg --collect-all pyaudiowpatch --collect-submodules jc run_app.py
       - name: Inno Setup
         run: |

@@ -590,14 +590,17 @@ def poll_loop(gd, cfg, lcu):
         try:
             phase = lcu.phase()
             if last_phase == "InProgress" and phase != "InProgress" and riot_cred(cfg):
-                def _after_game():  # Riot needs a moment until the match is available
-                    for _ in range(6):
-                        time.sleep(90)
+                def _after_game():  # Riot needs a moment until the match is available – retry until it is there
+                    with LOCK:
+                        before = set(((STATE.get("review") or {}).get("ids")) or [])
+                    for wait in (60, 90, 120, 180, 240, 300, 420):
+                        time.sleep(wait)
                         try:
-                            run_review(cfg)
-                            return
+                            res = run_review(cfg)
                         except Exception:  # noqa: BLE001
                             continue
+                        if not before or set(res.get("ids") or []) - before:
+                            return   # the new game is in
                 threading.Thread(target=_after_game, daemon=True).start()
             if last_phase == "InProgress" and phase != "InProgress":
                 cue_gate = CueGate()
@@ -647,7 +650,9 @@ def poll_loop(gd, cfg, lcu):
                     cid = gd.champ(last_cs["my_champion"]) or gd.champ_by_name.get(last_cs["my_champion"].lower())
                     if cid and cid["id"] not in presets:  # keep data-driven core from champ select in game
                         presets[cid["id"]] = {"core": [gd.items[c["id"]]["name"] for c in last_cs["build"]["core"]
-                                                       if c["id"] in gd.items]}
+                                                       if c["id"] in gd.items],
+                                              "why": {gd.items[c["id"]]["name"]: c.get("why") for c in last_cs["build"]["core"]
+                                                      if c["id"] in gd.items and c.get("why")}}
                 def preset_for(cid, _p=presets):
                     if cid in _p:
                         return _p[cid]
@@ -658,7 +663,11 @@ def poll_loop(gd, cfg, lcu):
                         try:
                             bp = ms.build_path(cid, bracket=current_bracket(cfg))
                             BUILD_CACHE[cid] = {"core": [gd.items[x["id"]]["name"] for x in bp.get("core", [])
-                                                         if x["id"] in gd.items]} if bp.get("enough") else None
+                                                         if x["id"] in gd.items],
+                                                "why": {gd.items[x["id"]]["name"]: f"{x['share']}% bauen es als {x['step']}. Item"
+                                                        + (f" · {x['winrate']}% WR" if x.get("winrate") is not None else "")
+                                                        for x in bp.get("core", []) if x["id"] in gd.items and x.get("share")}
+                                                } if bp.get("enough") else None
                         except Exception:  # noqa: BLE001
                             BUILD_CACHE[cid] = None
                     return BUILD_CACHE[cid]
@@ -719,6 +728,28 @@ def attach_clips(games, sessions):
         best = min(sessions, key=lambda s: abs(s["start_wall"] - g.get("game_start", 0)), default=None)
         if best and abs(best["start_wall"] - g.get("game_start", 0)) < 600:
             g["session_id"], g["clips"] = best["id"], best["clips"]
+            enrich_clips(g["clips"], g.get("deaths") or [])
+
+
+def enrich_clips(clips, deaths):
+    """Clip analysis: a death clip gets the real context from Riot's timeline – where, how many enemies,
+    level gap, what it cost – and a lesson that fits exactly this death instead of a generic tip."""
+    for c in clips or []:
+        if c.get("type") != "death":
+            continue
+        d = min(deaths, key=lambda x: abs(x["t"] - c.get("t", 0)), default=None)
+        if not d or abs(d["t"] - c.get("t", 0)) > 10:
+            continue
+        facts = [d["zone_de"], f"{d['enemies']} Gegner beteiligt"]
+        facts_en = [d["zone_en"], f"{d['enemies']} enemies involved"]
+        if d.get("lvl_diff") is not None and d["lvl_diff"] <= -1:
+            facts.append(f"{-d['lvl_diff']} Level hinter {d.get('killer') or 'dem Killer'}")
+            facts_en.append(f"{-d['lvl_diff']} levels behind {d.get('killer') or 'the killer'}")
+        if d.get("cost"):
+            facts.append("danach verloren: " + ", ".join(d["cost"]))
+            facts_en.append("lost afterwards: " + ", ".join(d.get("cost_en") or d["cost"]))
+        c.update({"why": " · ".join(facts), "why_en": " · ".join(facts_en), "tip": d["lesson"], "tip_en": d["lesson_en"],
+                  "severity": d["severity"]})
 
 
 def poll_login(cfg, base, lid, tries=100):

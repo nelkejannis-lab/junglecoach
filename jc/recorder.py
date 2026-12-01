@@ -267,31 +267,35 @@ class Recorder:
         self._wait_since = None
         os.makedirs(d, exist_ok=True)
         exe_ok = exe
-        fps = 30 if self.cfg["fps"] == "auto" else int(self.cfg["fps"])
+        fps = 60 if self.cfg["fps"] == "auto" else int(self.cfg["fps"])
         inp, vf, enc, pix = pick_pipeline(exe_ok, fps, int(self.cfg.get("width") or 1280), region)
         gpu = enc != "libx264"
-        if self.cfg["fps"] == "auto" and not gpu:  # CPU encoding: keep the game smooth
-            fps = 15
+        zero_copy = gpu and pix is None   # GPU capture -> GPU encoder: 60 fps costs the game nothing
+        if self.cfg["fps"] == "auto" and not zero_copy:   # frames go through the CPU: 30 fps (GPU enc.) / 24 fps (x264)
+            fps = 30 if gpu else 24
             inp, vf, enc, pix = pick_pipeline(exe_ok, fps, int(self.cfg.get("width") or 1280), region)
         self.cfg["_fps"] = fps
         if self.cfg["encoder"] not in ("auto", enc) and not inp[0] == "-filter_complex":
             enc = self.cfg["encoder"]
-        q = str(self.cfg["crf"] if self.cfg["crf"] != "auto" else (23 if gpu else 28))
-        venc = {"libx264": ["-preset", "ultrafast", "-tune", "zerolatency", "-crf", q, "-threads", "2"],
-                "h264_nvenc": ["-preset", "p1", "-tune", "ll", "-rc", "vbr", "-cq", q],
-                "h264_amf": ["-usage", "lowlatency", "-quality", "speed", "-rc", "cqp", "-qp_i", q, "-qp_p", q],
-                "h264_qsv": ["-preset", "veryfast", "-global_quality", q]}.get(enc, [])
+        q = str(self.cfg["crf"] if self.cfg["crf"] != "auto" else (21 if gpu else 26))
+        # GPU encoders have their own chip: a better preset costs no game FPS (sharper text, no smearing in fights)
+        venc = {"libx264": ["-preset", "superfast", "-tune", "zerolatency", "-crf", q, "-threads", "3"],
+                "h264_nvenc": ["-preset", "p4", "-tune", "hq", "-rc", "vbr", "-cq", q, "-b:v", "0",
+                               "-maxrate", "40M", "-bufsize", "40M", "-spatial-aq", "1"],
+                "h264_amf": ["-usage", "transcoding", "-quality", "balanced", "-rc", "cqp", "-qp_i", q, "-qp_p", q],
+                "h264_qsv": ["-preset", "medium", "-global_quality", q]}.get(enc, [])
         cmd = [exe, "-hide_banner", "-loglevel", "error", "-y"] + inp + vf + ["-c:v", enc] + venc + \
               ["-g", str(fps)] + (["-pix_fmt", pix] if pix else []) + [full]
-        # no console window + below-normal priority: the game always wins the CPU
-        flags = (0x08000000 | 0x00004000) if sys.platform == "win32" else 0
+        # no console window; below-normal priority only when the CPU encodes – a starved GPU capture
+        # drops frames, which is exactly the stutter in the clips
+        flags = (0x08000000 | (0 if gpu else 0x00004000)) if sys.platform == "win32" else 0
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, creationflags=flags)
         self.audio = None
-        if self.cfg.get("audio", True):  # game sound (what you hear), muxed in after the game
-            from .audio import LoopbackAudio
-            self.audio = LoopbackAudio(os.path.join(d, "audio.wav"))
-            if not self.audio.start():
-                self.audio = None
+        mode = self.cfg.get("audio", "game")
+        if mode is True:   # old setting "sound on" -> only the game sound now
+            mode = "game"
+        from .audio import make_audio   # only League's own sound (no Discord/chat), muxed in after the game
+        self.audio = make_audio(os.path.join(d, "audio.wav"), mode)
         self.session = {"id": sid, "dir": d, "full": full, "start_wall": time.time(),
                         "game_time_at_start": game_time, "mistakes": [], "clips": [], "region": region}
         return True
@@ -363,7 +367,7 @@ def cut_clips(full, mistakes, g0, out_dir, exe=None):
         name = f"{i:02d}_{_fmt(m['t']).replace(':', '-')}_{m['type']}.mp4"
         path = os.path.join(out_dir, name)
         r = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{start:.2f}", "-i", full,
-                            "-t", str(dur), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-g", "15",
+                            "-t", str(dur), "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-g", "30",
                             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", path],
                            capture_output=True, creationflags=(0x08000000 | 0x00004000) if sys.platform == "win32" else 0)
         if r.returncode == 0 and os.path.exists(path):

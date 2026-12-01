@@ -355,6 +355,12 @@
   .prio-c.main { border-color:rgba(45,212,191,.5); background:rgba(45,212,191,.08); } .prio-c.alt { border-color:rgba(245,196,81,.3); }
   .prio-c .x { width:28px; height:28px; border:0; border-radius:8px; background:rgba(255,255,255,.06); color:var(--sec); cursor:pointer; } .acc { color:var(--acc); }
   .gpts { width:58px; flex:none; text-align:center; } .gpts b { display:block; font-size:20px; line-height:1.1; } .gpts span { font-size:10.5px; color:var(--sec); }
+.sev{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.sev1{background:rgba(148,163,184,.16);color:#cbd5e1}.sev2{background:rgba(255,159,10,.16);color:#ffb340}.sev3{background:rgba(255,69,58,.18);color:#ff6961}
+.dth{padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--sep);margin-top:8px}
+.dth-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dth-h .sev{margin-left:0}.dth p{margin:6px 0 2px;font-size:13px}
+.brief{display:grid;gap:10px}.brief-i{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--card2);border:1px solid var(--sep)}.brief-i p{margin:2px 0 0}
+.nxi{display:flex;gap:16px;align-items:center}.nxi img{border-radius:12px}
 </style>
 <script src="/coaching-score.js"></script><script src="/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -681,7 +687,7 @@ let onb = {role: "", mains: [], q: "", msg: ""}, champList = [];
 let reviewData = null;
 const gStart = g => g.game_start || (g.deep || {}).game_start || 0;
 const sortReview = r => { if (r && r.games) r.games.sort((a, b) => gStart(b) - gStart(a)); return r; };   // latest game on top
-async function loadReviewData() { try { const r = await getJson("/api/review-data"); reviewData = r && r.games ? sortReview(r) : null; if (view === "analyse") render(); } catch (e) {} }
+async function loadReviewData() { try { const r = await getJson("/api/review-data"); reviewData = r && r.games ? sortReview(r) : null; if (["analyse", "select", "coach"].includes(view)) render(); } catch (e) {} }
 let coachData = null, tierRole = "JUNGLE", tierData = {}, champPage = null, champLoading = "", tierQuery = "";
 async function runLab() {
   labForm = {champ: $("#lab-champ").value.trim(), role: $("#lab-role").value, enemies: $("#lab-enemies").value, msg: "Rechne …"};
@@ -741,7 +747,7 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dat
 function go(v) {
   view = v; document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("act", x.dataset.v === v));
   if (v === "settings") { loadAccount(); ovSet({}); recSet({}); loadMyProfile(); PK = {}; profMsg = ""; poolSel = null; poolQ = ""; if (!champList.length) loadChampList().then(poolRefresh); }
-  if (v === "profile" && !profData && !profLoading) loadProfile(); if (v === "ranked") loadRanked(); if (v === "meta") { loadMeta(); loadTier(); } if (v === "settings") loadCfg(); if (v === "analyse") { loadSessions(); loadReviewData(); }
+  if (v === "profile" && !profData && !profLoading) loadProfile(); if (v === "ranked") loadRanked(); if (v === "meta") { loadMeta(); loadTier(); } if (v === "settings") loadCfg(); if (v === "analyse") { loadSessions(); loadReviewData(); } if ((v === "select" || v === "coach") && !reviewData) loadReviewData();
   if (v === "coach") loadCoach();
   if (v === "friends") { loadFriends(); if (friendView) friendCoachLoad(friendView); }
   render();
@@ -1196,9 +1202,23 @@ function gameplanCard(g) {
     ${(g.lanes || []).length ? `<div class="muted small" style="margin-top:16px">Gank-Prioritäten</div>${g.lanes.map((l, i) => `<div class="row small"><span>${i === 0 ? "⭐ " : ""}<b>${esc(l.lane)}</b> · ${esc(l.ally)} vs ${esc(l.enemy)}</span><span>${l.winrate != null ? `<b class="${l.winrate >= 50 ? "green" : "red"}">${l.winrate}%</b> Lane-WR` : '<span class="muted">wenig Daten</span>'}</span></div>`).join("")}` : ""}
     ${(g.spikes || []).length ? `<div class="muted small" style="margin-top:16px">Power-Spikes</div><div class="build" style="margin-top:6px">${g.spikes.map((x, i) => `${i ? '<span class="arr">›</span>' : ""}<div class="ibox">${iImg(x.id, 44)}<small>${esc(x.when)}</small>${x.winrate ? `<small class="${x.winrate >= 50 ? "green" : "red"}">${x.winrate}% WR</small>` : ""}</div>`).join("")}</div>` : ""}`, true);
 }
+// ---- pre-game briefing (lobby / queue): the 3 things to do this game, from your last game + your weakest area
+function briefingCard() {
+  const en = LANG === "en", T = (x, k) => (en && x[k + "_en"]) || x[k];
+  const last = reviewData ? anAll(reviewData).find(g => ((g.deep && g.deep.learnings) || g.learnings || {}).lessons) : null;
+  const L = last ? ((last.deep && last.deep.learnings) || last.learnings) : null;
+  const lessons = L ? (L.lessons || []).filter(l => l.kind !== "keep").slice(0, 3) : [];
+  const dth = last && (last.deaths || []).filter(d => d.severity === 3)[0];
+  if (!lessons.length && !dth) return "";
+  const pts = lessons.map(l => T(l, "text"));
+  if (dth && pts.length < 3) pts.push(en ? dth.lesson_en : dth.lesson);
+  return card("Vor dem nächsten Game", (en ? "From your last game" : "Aus deinem letzten Game") + ` · ${esc(last.champion)} ${last.win ? (en ? "win" : "Sieg") : (en ? "loss" : "Niederlage")}`,
+    `<div class="brief">${pts.slice(0, 3).map((t, i) => `<div class="brief-i"><span class="lrn-n">${i + 1}</span><p>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</p></div>`).join("")}</div>
+     <p class="small muted" style="margin-top:10px">${en ? "These points also pop up in game on a ping when the reminder is on (Settings → In-Game)." : "Diese Punkte ploppen auch im Spiel beim Ping auf, wenn die Erinnerung an ist (Einstellungen → In-Game)."}</p>`, true);
+}
 function renderSelect() {
   const cs = state.champ_select;
-  if (!cs) return page("Champ Select", "Hier erscheint automatisch deine Analyse, sobald Champ Select startet.",
+  if (!cs) return page("Champ Select", "Hier erscheint automatisch deine Analyse, sobald Champ Select startet.", briefingCard() +
     card("", "", empty("⚔️", "Kein Champ Select aktiv", "Starte eine Lobby. Die App erkennt Gegner, empfiehlt Picks und setzt deine Runen automatisch."), true));
   const p = cs.enemy_profile;
   let h = gameplanCard(cs.gameplan);
@@ -1310,6 +1330,10 @@ function renderLive() {
     <div class="stats"><div class="stat"><b>${ej.level}</b><span>Level</span></div><div class="stat"><b>${esc(ej.kda)}</b><span>KDA</span></div></div>
     ${(ej.warnings || []).map(w => `<p class="orange small">⚠︎ ${esc(w)}</p>`).join("")}
     <div class="muted small" style="margin-top:10px">Zuletzt im Killfeed</div>${list(ej.last_seen, s => `<li class="small">${esc(s.time)} · ${esc(s.where)}</li>`)}` : '<span class="muted">Nicht erkannt.</span>');
+  const hi = (l.hud || {}).item;
+  if (hi) h += card("Nächstes Item", hi.urgent ? "Live angepasst – ein Gegner zwingt dich dazu" : "Aus deinem Build-Pfad", `<div class="nxi">${iImg(hi.id, 56)}<div><b style="font-size:18px">${esc(hi.name)}</b>
+      <div class="small ${hi.urgent ? "orange" : "muted"}" style="margin-top:4px">${esc(hi.why || "")}</div>
+      ${hi.missing != null ? `<div class="small" style="margin-top:6px">${hi.missing === 0 ? '<b class="green">Genug Gold – kaufen, wenn kein Objective ansteht</b>' : (LANG === "en" ? `<b>${hi.missing}</b> gold missing` : `Noch <b>${hi.missing}</b> Gold`)}</div>` : ""}</div></div>`);
   h += card("Build – live angepasst", "Passt sich an die Items und den Spielstand der Gegner an.", buildList(l.build) +
     (l.enemy.fed.length ? `<p class="red small">Gefüttert: ${l.enemy.fed.map(f => esc(f.name + " " + f.kda)).join(", ")}</p>` : ""));
   h += card("Fehler bisher", "Werden nach dem Spiel automatisch als Clip gespeichert.", list(l.mistakes, m => `<li><b>${esc(m.time)}</b> ${esc(m.title)}<div class="muted small">${esc(m.why)}</div></li>`));
@@ -1362,6 +1386,8 @@ async function clipFeedback(sid, file, verdict) {
     render();
   } catch (e) {}
 }
+const sevTxt = n => (LANG === "en" ? [, "minor", "medium", "costly"] : [, "leicht", "mittel", "teuer"])[n];
+const cT = (c, k) => (LANG === "en" && c[k + "_en"]) || c[k] || "";
 function clipPlayer(sid, clips) {
   if (!clips || !clips.length) return '<span class="muted small">Keine Clips für dieses Game.</span>';
   const cur = selClip && selClip.sid === sid ? selClip.file : clips[0].file;
@@ -1377,12 +1403,12 @@ function clipPlayer(sid, clips) {
           <button class="chip" onclick="vctl('${id}','frame',-1)">◀ Bild</button><button class="chip" onclick="vctl('${id}','frame',1)">Bild ▶</button></div>
         <div class="chips">${[0.25, 0.5, 1, 1.5, 2].map(r => `<button class="chip ${r === 1 ? "on" : ""}" data-rate-for="${id}" data-rate="${r}" onclick="vctl('${id}','rate',${r})">${r}×</button>`).join("")}</div></div>
       <div class="fcard" style="margin-top:12px"><div class="k">${kindLabel(c0)} · ${esc(c0.time)}</div>
-        <h4>${esc(c0.title)}</h4><div class="small muted">${esc(c0.why || "")}</div>
+        <h4>${esc(c0.title)}${c0.severity ? ` <span class="sev sev${c0.severity}">${sevTxt(c0.severity)}</span>` : ""}</h4><div class="small muted">${esc(cT(c0, "why"))}</div>
         ${champs(c0).length ? `<div class="chips" style="margin-top:10px">${champs(c0).map(x => `<span class="chip">${cImg(x, 20, 6)} ${esc(x)}</span>`).join("")}</div>` : ""}
-        ${c0.tip ? `<div class="drill">💡 ${esc(c0.tip)}</div>` : ""}
+        ${c0.tip ? `<div class="drill">💡 ${esc(cT(c0, "tip"))}</div>` : ""}
         <div class="row small" style="border:0;padding:10px 0 0;gap:6px;flex-wrap:wrap"><span class="muted">Stimmt die Bewertung?</span>
           <div class="chips">${[["ok", "👍 Ja"], ["wrong", "👎 Nein"], ["unsure", "🤷 Unklar"]].map(([v, l]) => `<button class="chip ${c0.feedback === v ? "on" : ""}" onclick='clipFeedback(${JSON.stringify(sid)},${JSON.stringify(c0.file)},"${v}")'>${l}</button>`).join("")}</div></div>
-        <div class="small muted" style="margin-top:6px">Erkannt aus dem Killfeed der Live-API (ohne Positionen) – ob es wirklich ein Fehler war, entscheidest du im Clip.</div></div></div>
+        <div class="small muted" style="margin-top:6px">${c0.severity ? "Ort, Gegnerzahl, Level und Folgen aus Riots Match-Timeline (Positionen ±1 Min genau)." : "Erkannt aus dem Killfeed der Live-API (ohne Positionen) – ob es wirklich ein Fehler war, entscheidest du im Clip."}</div></div></div>
     <div><div class="chips" style="margin-bottom:10px">${[["all", "Alle"], ["mistake", "Fehler"], ["review", "Prüfen"], ["highlight", "Highlights"]].map(([k, l]) => `<button class="chip ${clipFilter === k ? "on" : ""}" onclick="clipFilter='${k}';render()">${l} · ${k === "all" ? clips.length : clips.filter(c => (c.kind || "mistake") === k).length}</button>`).join("")}</div>
       <div style="display:grid;gap:10px;max-height:620px;overflow:auto;padding-right:4px">${shown.map(c => `
         <div class="click" style="display:grid;grid-template-columns:132px 1fr;gap:12px;align-items:center;padding:8px;border-radius:14px;border:1px solid ${c.file === cur ? "rgba(34,211,238,.6)" : "var(--sep)"};background:${c.file === cur ? "rgba(34,211,238,.08)" : "var(--card2)"}"
@@ -1391,7 +1417,7 @@ function clipPlayer(sid, clips) {
             ${c.thumb ? `<img src="${base}${encodeURIComponent(c.thumb)}" style="width:100%;height:100%;object-fit:cover" loading="lazy">` : ""}
             <span class="badge ${(c.kind || "mistake") === "highlight" ? "team" : "mu"}" style="position:absolute;left:6px;top:6px">${kindLabel(c)}</span>${c.feedback ? `<span style="position:absolute;right:6px;top:5px;font-size:13px">${{ok: "✅", wrong: "❌", unsure: "❔"}[c.feedback] || ""}</span>` : ""}
             <span style="position:absolute;right:6px;bottom:5px;font-size:11px;font-weight:800;background:rgba(0,0,0,.65);padding:1px 6px;border-radius:6px">${esc(c.time)}</span></div>
-          <div><div style="font-weight:700">${esc(c.title)}</div><div class="small muted">${esc(c.why || "")}</div><div style="display:flex;gap:3px;margin-top:5px">${icons(c)}</div></div></div>`).join("")}</div></div></div>`;
+          <div><div style="font-weight:700">${esc(c.title)}${c.severity === 3 ? ' <span class="sev sev3">' + sevTxt(3) + '</span>' : ""}</div><div class="small muted">${esc(cT(c, "why"))}</div><div style="display:flex;gap:3px;margin-top:5px">${icons(c)}</div></div></div>`).join("")}</div></div></div>`;
 }
 function sessionsCards() {
   if (!sessions.length) return card("Clips", "Die letzten 3 Games werden automatisch aufgenommen und geschnitten – Fehler und Highlights.", empty("🎬", "Noch keine Clips", "Spiel ein Game – Tode, verlorene Objectives, Gegner-Ganks und deine Kills landen danach hier."), true);
@@ -1489,6 +1515,19 @@ function learningsCard(L, title) {
   return `<div class="card wide lrn"><div class="lrn-head"><h3>${esc(title || "Coaching zu diesem Game")}</h3>${L.timeline ? "" : '<span class="small muted">ohne Timeline – Lane-Phase und Tode nicht ausgewertet</span>'}</div>
     ${fuHtml}<div class="lrn-grid">${col(L.good || [], true, "Was gut lief", "Nichts stach deutlich positiv heraus.")}${col(L.bad || [], false, "Was schlecht lief", "Keine klaren Schwächen in diesem Game.")}</div>
     ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(T(l, "text").replace(/^(Beibehalten|Keep it up):? /, "")))}</p></div>`).join("")}</div>` : ""}</div>`;
+}
+function deathsCard(g) {   // every role: where you died, how many enemies, what it cost + the clip
+  const D = g.deaths || [], en = LANG === "en", clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 8);
+  if (!D.length && !g.clips) return "";
+  const zones = {}; D.forEach(d => zones[d.zone] = (zones[d.zone] || 0) + 1);
+  const top = Object.entries(zones).sort((a, b) => b[1] - a[1])[0], costly = D.filter(d => d.cost.length).length;
+  const head = D.length ? `${D.length} ${en ? "deaths" : "Tode"} · ${costly} ${en ? "cost an objective/tower" : "haben ein Objective/Turm gekostet"}${top && top[1] >= 2 ? ` · ${top[1]}× ${esc(en ? D.find(d => d.zone === top[0]).zone_en : D.find(d => d.zone === top[0]).zone_de)}` : ""}` : "Keine Tode – stark!";
+  return card("Tode verstehen", head, `${D.map(d => { const c = clipFor(d.t), m = Math.floor(d.t / 60), sec = String(d.t % 60).padStart(2, "0");
+    return `<div class="dth"><div class="dth-h"><b>${m}:${sec}</b><span class="sev sev${d.severity}">${sevTxt(d.severity)}</span>
+      <span class="small muted">${esc(en ? d.zone_en : d.zone_de)} · ${d.enemies} ${en ? "enemies" : "Gegner"}${d.killer ? " · " + cImg(d.killer, 18, 5) + " " + esc(d.killer) : ""}${d.lvl_diff != null && d.lvl_diff < 0 ? ` · <span class="orange">${-d.lvl_diff} Level ${en ? "behind" : "zurück"}</span>` : ""}${d.cost.length ? ` · <span class="red">${en ? "lost" : "verloren"}: ${esc((en ? d.cost_en : d.cost).join(", "))}</span>` : ""}</span></div>
+      <p>💡 ${esc(en ? d.lesson_en : d.lesson)}</p>
+      ${c ? `<a class="small" href="#" onclick='selClip={sid:${JSON.stringify(g.session_id)},file:${JSON.stringify(c.file)}};render();return false'>▶ Clip ansehen</a>` : ""}</div>`; }).join("")}
+    ${g.clips ? `<div style="margin-top:18px"><b>Clips dieses Games</b><div style="margin-top:8px">${clipPlayer(g.session_id, g.clips)}</div></div>` : ""}`, true);
 }
 function deepCard(g) {
   const D = g.deep, clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 6);
@@ -1718,7 +1757,7 @@ function playerHero(A, opts = {}) {
         <p class="small muted" style="margin-top:10px">Zahl = Game-Score 1–10 (wie bei den Freunden).</p></div>
     </div></div>`;
 }
-const anAll = r => (r.games || []).concat((r.other_games || []).filter(g => g.learnings)).sort((a, b) => gStart(b) - gStart(a));
+const anAll = r => (r.games || []).concat((r.other_games || [])).sort((a, b) => gStart(b) - gStart(a));
 function gamesPanel(r) {
   const all = anAll(r);
   const per = 10, pages = Math.ceil(all.length / per), from = anPage * per;
@@ -1730,7 +1769,7 @@ function gamesPanel(r) {
   const g = all[selGame];
   return `<div class="card wide an-split"><div class="an-list">${list}
       ${pages > 1 ? `<div class="pager"><button class="btn sec" ${anPage ? "" : "disabled"} onclick="anPage--;render()">‹</button><span class="small muted">${LANG === "en" ? "Page" : "Seite"} ${anPage + 1} / ${pages}</span><button class="btn sec" ${anPage < pages - 1 ? "" : "disabled"} onclick="anPage++;render()">›</button></div>` : ""}</div>
-    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g && g.learnings ? gameStatsCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
+    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g ? gameStatsCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") + deathsCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
 }
 function renderAnalyse() {
   const r = reviewData;
@@ -2021,7 +2060,7 @@ function recCard() {
   const r = recData;
   return card("Aufnahme & Clips", "Nimmt nur das Spielfenster auf und schneidet danach Fehler- und Highlight-Clips. Alles bleibt lokal auf deinem PC.", `
     <label class="switch"><span>Spiele aufnehmen</span><input type="checkbox" ${r.enabled ? "checked" : ""} onchange="recSet({enabled:this.checked})"></label>
-    <label class="switch"><span>Mit Ton <span class="small muted">(gesamter PC-Ton, auch Discord)</span></span><input type="checkbox" ${r.audio ? "checked" : ""} ${r.enabled ? "" : "disabled"} onchange="recSet({audio:this.checked})"></label>
+    <label class="switch"><span>Mit Ton <span class="small muted">(nur League – kein Discord, kein Chat)</span></span><input type="checkbox" ${r.audio ? "checked" : ""} ${r.enabled ? "" : "disabled"} onchange="recSet({audio:this.checked})"></label>
     <div class="switch" style="border:0"><span>Gespeicherte Games</span><div class="chips">${[1, 3, 5, 10].map(n => `<button class="chip ${r.keep_games === n ? "on" : ""}" onclick="recSet({keep_games:${n}})">${n}</button>`).join("")}</div></div>
     ${r.enabled ? "" : '<p class="small muted" style="margin:6px 0 0">Aus: keine Aufnahme, keine Clips – Analyse und Coaching laufen trotzdem.</p>'}`);
 }

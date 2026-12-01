@@ -66,6 +66,27 @@ def layout(state):
     return out
 
 
+_WHY_EN = [("bauen es als", "build it as item"), (". Item", ""), ("Kern-Item: so bauen es die meisten Spieler auf deinem Champion",
+            "Core item: what most players build on your champion"), ("Anti-Heal: ", "Anti-heal: "),
+           (" heilen sich – Wunden halbieren das", " heal a lot – Grievous Wounds cuts it"),
+           ("Gegner mit viel Rüstung – ohne Durchdringung machst du kaum Schaden", "enemies stack armor – you need penetration"),
+           ("Gegner mit viel Magieresistenz – Durchdringung hält deinen Schaden oben", "enemies stack magic resist – penetration keeps your damage up"),
+           ("Magieresistenz: ", "Magic resist: "), ("Rüstung: ", "Armor: "),
+           ("ist gefüttert und one-shottet dich sonst", "is fed and will one-shot you otherwise"),
+           ("macht den meisten Schaden", "deals most of the damage"), ("AP-lastiges Team", "AP-heavy team"),
+           ("AD-lastiges Team", "AD-heavy team"), ("fertig ~", "done ~"), (". Min", " min"), ("häufiges 4./5. Item", "common 4th/5th item"),
+           ("Geheimtipp: ", "Hidden gem: "), ("erwartete WR gegen dieses Team", "expected WR vs this team"),
+           ("meistgebaute Schuhe", "most built boots"), ("dein Preset", "your preset")]
+
+
+def _why_en(text, lang):
+    if lang != "en":
+        return text
+    for de, en in _WHY_EN:
+        text = text.replace(de, en)
+    return text
+
+
 def model(state):
     """Pure function: dashboard state -> compact card model for the overlay (None = hide)."""
     live = (state or {}).get("live")
@@ -86,7 +107,8 @@ def model(state):
         "now": {"text": now["text"], "col": TONE.get(now.get("tone"), CYAN)} if now else None,
         "more": [m["text"] for m in (h.get("more") or [])][:1],
         "item": {"id": it.get("id"), "name": it["name"], "missing": it.get("missing"), "cost": it.get("cost"),
-                 "components": it.get("components", []), "component_spend": it.get("component_spend")} if it else None,
+                 "components": it.get("components", []), "component_spend": it.get("component_spend"),
+                 "why": _why_en(it.get("why") or "", lang), "urgent": bool(it.get("urgent"))} if it else None,
         "timers": [] if "timers" in hide else [(o["label"], o["in"], bool(o.get("soon"))) for o in (h.get("timers") or [])][:3],
         "ej": (f"{ej['champion']} · Lvl {ej.get('level')} · " +
                (f"{ej['seen']}" if ej.get("seen") else t["unseen"])) if ej.get("champion") else None,
@@ -365,6 +387,11 @@ def render_image(m, W=300, fonts=None, item_icon=None, bg_opacity=0.72, move=Fal
                 u.rounded_rectangle([tx, by, tx + max(6 * k, (Wp - pad - tx) * frac), by + 5 * k], 3 * k,
                                     fill=_rgb(A_GREEN if ready else A_BLUE))
         y += isz + 12 * k
+        if itm.get("why"):   # WHY this item – one or two short lines, orange when a fed enemy forces it
+            for line in _wrap(d, itm["why"], F["cap"], Wp - 2 * pad)[:2]:
+                d.text((pad, y), line, font=F["cap"], fill=_rgb(A_ORANGE) if itm.get("urgent") else _rgb("#ebebf5", 200))
+                y += lh(F["cap"])
+            y += 3 * k
         if itm["components"]:
             purchase = " + ".join(itm["components"]) + f" ({itm['component_spend']} g)"
             for line in _wrap(d, purchase, F["cap"], Wp - 2 * pad):
@@ -457,7 +484,12 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
     # title + hint side by side only if they fit; otherwise the hint goes on its own line (no overlap with 2-3 items)
     two_lines = probe.textlength(t[0], font=F["bodyb"]) + probe.textlength(t[1], font=F["cap"]) + 16 * k > Wp - 2 * pad
     head = ((62 if two_lines else 44) * k) if choices else 0
-    Hp = int(pad + note_h + (pad if note_lines and choices else 0) + head + rows_n * (tile + name_h) + max(0, rows_n - 1) * gap + (pad if choices else 0))
+    sel_c = next((c for c in choices if c["id"] == current_id), choices[0] if choices else None)
+    why_lines = _wrap(probe, _why_en(sel_c.get("why") or "", lang), F["cap"], Wp - 2 * pad - 24 * k)[:3] if sel_c and sel_c.get("why") else []
+    cap_h = probe.textbbox((0, 0), "Äg", font=F["cap"])[3] + 4 * k
+    why_h = (30 * k + len(why_lines) * cap_h + 12 * k) if why_lines else 0
+    Hp = int(pad + note_h + (pad if note_lines and choices else 0) + head + rows_n * (tile + name_h) + max(0, rows_n - 1) * gap + (pad if choices else 0)
+             + (why_h + pad if why_lines else 0))
     im = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, Wp - 1, Hp - 1], 24 * k, fill=_rgb("#1c1c1e", 235), outline=_rgb("#ffffff", 40), width=max(1, int(k)))
@@ -510,6 +542,17 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
             d.text((x0 + tile / 2, ny), ln, font=F["cap"], fill=_rgb("#ffffff") if sel else _rgb("#ebebf5", 170), anchor="ma")
             ny += 13 * k
         rects.append((x0, y0, x0 + tile, y0 + tile + name_h, c["id"]))
+    if why_lines:   # why the selected item – so you understand the build, not only follow it
+        wy = head + rows_n * (tile + name_h) + max(0, rows_n - 1) * gap + pad * 0.6
+        urgent = bool(sel_c.get("urgent"))
+        d.rounded_rectangle([pad, wy, Wp - pad, wy + why_h], 14 * k, fill=_rgb(A_ORANGE if urgent else A_BLUE, 38),
+                            outline=_rgb(A_ORANGE if urgent else A_BLUE, 120), width=max(1, int(k)))
+        d.text((pad + 12 * k, wy + 9 * k), ({"de": "WARUM ", "en": "WHY "}[lang] + sel_c["name"]).upper()[:40], font=F["capb"],
+               fill=_rgb(A_ORANGE if urgent else A_BLUE))
+        yy = wy + 28 * k
+        for ln in why_lines:
+            d.text((pad + 12 * k, yy), ln, font=F["cap"], fill=_rgb("#ffffff", 225))
+            yy += cap_h
     out = im.resize((int(Wp / SS), int(Hp / SS)), Image.LANCZOS)
     return out, [(a / SS, b / SS, c / SS, e / SS, iid) for a, b, c, e, iid in rects]
 
@@ -640,6 +683,20 @@ def _ulw_move(hwnd, x, y, alpha):
     u.UpdateLayeredWindow(hwnd, None, ctypes.byref(pt), None, None, None, 0, ctypes.byref(blend), 2)
 
 
+def _layered_toplevel(tw):
+    """Maps a Tk Toplevel once and turns its real (wrapper) window into an invisible, click-through layered
+    window. Returns the HWND. The window is never withdrawn again – showing = UpdateLayeredWindow."""
+    from PIL import Image
+    tw.geometry("1x1+-32000+-32000")
+    tw.deiconify()
+    tw.update_idletasks()
+    tw.update()
+    hwnd = ctypes.windll.user32.GetParent(tw.winfo_id()) or tw.winfo_id()
+    _set_clickthrough(hwnd, True)
+    _ulw(hwnd, Image.new("RGBA", (1, 1), (0, 0, 0, 0)), -32000, -32000, 0)
+    return hwnd
+
+
 def ease_out_back(t, k=1.5):
     """0..1 with a small overshoot at the end – the 'pop' of the reminder card."""
     t -= 1
@@ -756,29 +813,32 @@ def run(url, cfg):
     # ---- Tab picker window (item icons of the build, click = next item)
     pick_win = tk.Toplevel(root, bg="black")
     pick_win.overrideredirect(True)
-    pick_win.attributes("-topmost", True)
+    if not win:
+        pick_win.attributes("-topmost", True)
     plabel = None if win else tk.Label(pick_win, bd=0, bg=BG)
     if plabel:
         plabel.pack()
     phwnd = None
     if win:
-        pick_win.update_idletasks()
-        phwnd = ctypes.windll.user32.GetParent(pick_win.winfo_id()) or pick_win.winfo_id()
-        _set_clickthrough(phwnd, False)  # layered + no-activate, but clickable
-    pick_win.withdraw()
+        # Windows: the layered Tab/reminder windows stay mapped all the time and are only made invisible
+        # (alpha 0 + click-through). Tk's withdraw/deiconify rewrites the window style (and may recreate the
+        # wrapper window) – that is what made the Tab window show up white.
+        phwnd = _layered_toplevel(pick_win)
+    else:
+        pick_win.withdraw()
     ppos = {"x": 0, "y": 0}
     rem_win = tk.Toplevel(root)   # ping reminder card
     rem_win.overrideredirect(True)
-    rem_win.attributes("-topmost", True)
+    if not win:
+        rem_win.attributes("-topmost", True)
     rlabel = None if win else tk.Label(rem_win, bd=0, bg=BG)
     if rlabel:
         rlabel.pack()
     rhwnd = None
     if win:
-        rem_win.update_idletasks()
-        rhwnd = ctypes.windll.user32.GetParent(rem_win.winfo_id()) or rem_win.winfo_id()
-        _set_clickthrough(rhwnd, True)
-    rem_win.withdraw()
+        rhwnd = _layered_toplevel(rem_win)
+    else:
+        rem_win.withdraw()
     rem = {"shown": False, "job": None, "anim": None, "xy": (0, 0)}
 
     def _rem_anim(frames, ms, step, done=None):
@@ -809,7 +869,8 @@ def run(url, cfg):
         x, y = rem["xy"]
 
         def gone():
-            rem_win.withdraw()
+            if not win:
+                rem_win.withdraw()
             rem["shown"] = False
         if win:   # fade out while sliding down a little
             _rem_anim(11, 16, lambda t: _ulw_move(rhwnd, x, y + int(10 * base_scale * t), int(255 * (1 - t) ** 1.5)), gone)
@@ -828,13 +889,14 @@ def run(url, cfg):
         if y + im.size[1] - mg > sh_:
             y = max(-mg, pos["y"] - im.size[1] + mg - int(4 * base_scale))
         rem["xy"] = (x, y)
-        rem_win.geometry(f"{im.size[0]}x{im.size[1]}+{x}+{y}")
         if not rem["shown"]:
-            rem_win.deiconify()
             rem["shown"] = True
-            if win:   # deiconify resets the style -> layered + click-through again
+            if win:
                 _set_clickthrough(rhwnd, True)
                 _topmost(rhwnd)
+            else:
+                rem_win.geometry(f"{im.size[0]}x{im.size[1]}+{x}+{y}")
+                rem_win.deiconify()
         if win:   # pop in: glide up from below with a small overshoot, fade in
             lift = int(18 * base_scale)
             _ulw(rhwnd, im.convert("RGBA"), x, y + lift, 0)
@@ -887,10 +949,10 @@ def run(url, cfg):
             x = pos["x"] + mw + int(10 * base_scale)
         x = max(0, min(x, sw_ - im.size[0]))
         ppos["x"], ppos["y"] = x, pos["y"]
-        pick_win.geometry(f"{im.size[0]}x{im.size[1]}+{x}+{pos['y']}")
         if win:
             _ulw(phwnd, im.convert("RGBA"), x, pos["y"])
         else:
+            pick_win.geometry(f"{im.size[0]}x{im.size[1]}+{x}+{pos['y']}")
             from PIL import ImageTk
             ph = ImageTk.PhotoImage(im)
             plabel.configure(image=ph)
@@ -921,15 +983,19 @@ def run(url, cfg):
         pwant = tab and st["has"] and st["visible"] and (bool(st["choices"]) or bool(st.get("notes"))) and st["pimg"] is not None and not st["move"]
         if pwant and not st["pshown"]:
             st["pshown"] = True
-            pick_win.deiconify()
-            if win:   # Tk rewrites the window style on deiconify -> layered style again, else it shows white
+            if win:   # always mapped: just make it clickable, on top and visible
                 _set_clickthrough(phwnd, False)
                 _topmost(phwnd)
             else:
+                pick_win.deiconify()
                 pick_win.attributes("-topmost", True)
             place_picker()
         elif not pwant and st["pshown"]:
-            pick_win.withdraw()
+            if win:
+                _ulw_move(phwnd, ppos["x"], ppos["y"], 0)
+                _set_clickthrough(phwnd, True)
+            else:
+                pick_win.withdraw()
             st["pshown"] = False
         want = st["has"] and st["visible"] and (st["mode"] != "tab" or tab or st["move"])
         if want and st["img"] is not None and not st["shown"]:

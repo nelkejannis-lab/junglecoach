@@ -156,12 +156,23 @@ def build(live, gd, gold, owned, focus=None, plan_step=None, gpm_bench=None, rol
     choices = []
     own = set(owned or [])
     b = live.get("build") or {}
-    for c in (b.get("core") or []) + (b.get("situational") or []):
+    core_l, situ_l = (b.get("core") or []), (b.get("situational") or [])
+    # a live threat (fed enemy, healing, stacked armor/MR) goes BEFORE the remaining core items once your
+    # first item is done – the standard path does not know who is fed in this game
+    try:
+        done_pool = gd.completed_items() if gd else {}
+    except Exception:  # noqa: BLE001
+        done_pool = {}
+    first_done = any(c.get("id") in own for c in core_l) or any(
+        i in done_pool and "Boots" not in (done_pool[i].get("tags") or []) for i in own)
+    urgent = [c for c in situ_l if c.get("urgent")] if first_done else []
+    order = urgent[:1] + core_l + [c for c in situ_l if c not in urgent[:1]]
+    for c in order:
         iid = c.get("id")
         if iid and iid not in own and all(x["id"] != iid for x in choices):
             cost = ((gd.items.get(iid) or {}).get("gold") or {}).get("total") if gd else None
             choices.append({"id": iid, "name": c.get("name"), "cost": cost, "why": c.get("why", ""),
-                            "core": c in (b.get("core") or [])})
+                            "core": c in core_l, "urgent": bool(c.get("urgent")) and c in urgent[:1]})
     choices = choices[:8]
     sel = next((c for c in choices if pick and c["id"] == pick), None)
     if not sel and pick and gd and pick in gd.items and pick not in own:  # picked earlier, no longer in the list
@@ -169,7 +180,7 @@ def build(live, gd, gold, owned, focus=None, plan_step=None, gpm_bench=None, rol
     sel = sel or (choices[0] if choices else None)
     if sel:
         item = {"id": sel["id"], "name": sel["name"], "cost": sel["cost"], "why": sel.get("why", ""),
-                "picked": bool(pick and sel["id"] == pick)}
+                "picked": bool(pick and sel["id"] == pick), "urgent": bool(sel.get("urgent"))}
     plan = recipe_plan(gd.items, item["id"], owned or [], int(gold), live.get("_shop_slots")) \
         if item and gd and gold is not None else None
     if plan:
@@ -201,8 +212,7 @@ def build(live, gd, gold, owned, focus=None, plan_step=None, gpm_bench=None, rol
             prompts.append((3, T(f"Gegner-Jungler vor {int(ago)} s an Kill auf {side} beteiligt – Position unbestätigt",
                                   f"Enemy jungler joined a kill on {side} {int(ago)} s ago – position unconfirmed"),
                             "info"))
-    if ej.get("level", 0) >= 6 and not any(p[0] <= 2 for p in prompts):
-        prompts.append((5, T("Gegner-Jungler hat Ult – Duelle nur mit Vorteil", "Enemy jungler has ult – duel only with an edge"), "info"))
+    # no "enemy has ult / level 6" notice: power-spike alerts about enemies are not allowed by Riot's policy
 
     # ---- recent mistake -> what to learn from it
     ms = [m for m in (live.get("mistakes") or []) if m.get("kind", "mistake") == "mistake"]

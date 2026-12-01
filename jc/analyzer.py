@@ -9,6 +9,8 @@ HEALERS = {"Aatrox", "Soraka", "Yuumi", "Vladimir", "Sylas", "Warwick", "DrMundo
            "Swain", "Briar", "Illaoi", "Nami", "Sona", "Seraphine", "Olaf", "Volibear", "Trundle",
            "Maokai", "Udyr", "Belveth", "Kayn", "Renekton", "Samira", "Senna", "Milio", "Gwen",
            "Nasus", "Viego", "Zac", "Yorick", "Ambessa", "Mel"}
+# one of these alone already justifies anti-heal (they heal >1k per fight)
+STRONG_HEALERS = {"Aatrox", "DrMundo", "Vladimir", "Soraka", "Yuumi", "Briar", "Warwick", "Sylas"}
 HEAVY_CC = {"Leona", "Nautilus", "Amumu", "Sejuani", "Lissandra", "Morgana", "Malphite", "Rell",
             "Thresh", "Zac", "Maokai", "Rammus", "Alistar", "Annie", "Ashe", "Zyra", "Galio",
             "Ornn", "Skarner", "Poppy", "Vi", "Jax", "Neeko", "Rakan", "Blitzcrank", "Pyke",
@@ -289,10 +291,13 @@ def recommend_build(gd, my_champ, enemy_profile, owned=None, enemy_live=None, pr
     scored.sort(key=lambda x: (-x[0], x[1]))
 
     core = []
+    pwhy = preset.get("why") or {}
     for name in preset.get("core", []):
         iid = gd.find_item(name, pool)
         if iid and iid not in owned:
-            core.append({"id": iid, "name": gd.item_name(iid), "why": "dein Preset"})
+            core.append({"id": iid, "name": gd.item_name(iid),
+                         "why": pwhy.get(name) or "Kern-Item: so bauen es die meisten Spieler auf deinem Champion"})
+    score_of = {iid: sc for sc, iid in scored}
     for _, iid in scored:
         if len(core) >= 3:
             break
@@ -301,38 +306,51 @@ def recommend_build(gd, my_champ, enemy_profile, owned=None, enemy_live=None, pr
 
     situational = []
 
-    def add(pred, why, limit=1):
-        n = 0
+    def add(pred, why, limit=1, urgent=False):
+        """Best fitting item for this need – the one that suits YOUR champion most (damage type, class),
+        not just the first match in the item list."""
+        cands = []
         for iid, it in pool.items():
-            if n >= limit:
-                break
             if iid in owned or any(x["id"] == iid for x in core + situational) or _has_tag(it, "Boots"):
                 continue
+            if not (it.get("gold") or {}).get("purchasable", True) or "Trinket" in it.get("tags", []):
+                continue
             if pred(it):
-                situational.append({"id": iid, "name": gd.item_name(iid), "why": why}); n += 1
+                cands.append((score_of.get(iid, 0), -((it.get("gold") or {}).get("total") or 0), iid))
+        for _, _, iid in sorted(cands, reverse=True)[:limit]:
+            situational.append({"id": iid, "name": gd.item_name(iid), "why": why, "urgent": urgent})
 
     wounds = lambda it: "Grievous Wounds" in _desc(it) or "Wounds" in _desc(it)
     off_ok = (lambda it: _has_tag(it, "SpellDamage")) if dmg == "AP" else \
         (lambda it: _has_tag(it, "Damage") or _has_tag(it, "Health"))
-    if len(enemy_profile["healers"]) >= 2 and (enemy_live is None or any(i in pool and not _has_tag(pool[i], "Boots") for i in owned)):
-        add(lambda it: wounds(it) and (off_ok(it) or cls == "Tank"), "Anti-Heal gegen " + ", ".join(enemy_profile["healers"]))
+    strong_heal = [h for h in enemy_profile["healers"] if h.replace(" ", "").replace(".", "") in STRONG_HEALERS]
+    if (len(enemy_profile["healers"]) >= 2 or strong_heal) and (enemy_live is None or any(i in pool and not _has_tag(pool[i], "Boots") for i in owned)):
+        add(lambda it: wounds(it) and (off_ok(it) or cls == "Tank"),
+            "Anti-Heal: " + ", ".join(enemy_profile["healers"][:3]) + " heilen sich – Wunden halbieren das",
+            urgent=enemy_live is not None)
     armor_st = (enemy_live or {}).get("armor_stackers", 0)
     mr_st = (enemy_live or {}).get("mr_stackers", 0)
     if dmg == "AD" and (enemy_profile["tanks"] >= 2 or armor_st >= 2):
-        add(lambda it: _has_tag(it, "ArmorPenetration"), f"Gegner stacken Rüstung ({max(armor_st, enemy_profile['tanks'])})")
+        add(lambda it: _has_tag(it, "ArmorPenetration"),
+            f"{max(armor_st, enemy_profile['tanks'])} Gegner mit viel Rüstung – ohne Durchdringung machst du kaum Schaden",
+            urgent=armor_st >= 2)
     if dmg == "AP" and (enemy_profile["tanks"] >= 2 or mr_st >= 2):
-        add(lambda it: _has_tag(it, "MagicPenetration"), f"Gegner stacken MR ({max(mr_st, enemy_profile['tanks'])})")
+        add(lambda it: _has_tag(it, "MagicPenetration"),
+            f"{max(mr_st, enemy_profile['tanks'])} Gegner mit viel Magieresistenz – Durchdringung hält deinen Schaden oben",
+            urgent=mr_st >= 2)
     fed = (enemy_live or {}).get("fed", [])
     fed_ap = [f for f in fed if f["dmg"] == "AP"]
     fed_ad = [f for f in fed if f["dmg"] == "AD"]
     if enemy_profile["ap_share"] >= 60 or fed_ap:
         who = ", ".join(f["name"] for f in fed_ap) or "AP-lastiges Team"
         add(lambda it: _has_tag(it, "SpellBlock") and (cls == "Tank" or off_ok(it) or _has_tag(it, "Health")),
-            f"Magieresistenz gegen {who}")
+            f"Magieresistenz: {who} " + ("ist gefüttert und one-shottet dich sonst" if fed_ap else "macht den meisten Schaden"),
+            urgent=bool(fed_ap))
     if enemy_profile["ad_share"] >= 60 or fed_ad:
         who = ", ".join(f["name"] for f in fed_ad) or "AD-lastiges Team"
         add(lambda it: _has_tag(it, "Armor") and (cls == "Tank" or off_ok(it) or _has_tag(it, "Health")),
-            f"Rüstung gegen {who}")
+            f"Rüstung: {who} " + ("ist gefüttert und one-shottet dich sonst" if fed_ad else "macht den meisten Schaden"),
+            urgent=bool(fed_ad))
 
     boot_id, boot_why = _boots(gd, pool, enemy_profile, cls, dmg, my_champ["id"])
     boots = {"id": boot_id, "name": gd.item_name(boot_id), "why": boot_why} if boot_id else None

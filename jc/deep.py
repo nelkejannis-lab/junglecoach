@@ -312,8 +312,18 @@ def deep_analyze(match, timeline, puuid):
     shared = match_scores(info).get(puuid)
     if shared:
         cats = {LABEL[k]: round(v * 50) for k, v in shared["cats"].items()}
-        advice = {name: "Rollenbezogener Modellwert aus Matchdaten. Feste Referenz, keine validierte Elo-Norm. "
-                  "Prüfe zwei konkrete Szenen; der Messwert allein erklärt keine Ursache." for name in cats}
+        # concrete, measured advice per area (the score says WHERE, this says WHAT to do next game)
+        concrete = {"Farm & Gold": advice["Tempo & Farm"], "Kämpfe": advice["Gank-Impact"], "Objectives": advice["Objectives"],
+                    "Vision": advice["Vision"], "Überleben": advice["Überleben"]}
+        clear = next((c["min"] for c in curve if c["jcs"] >= 24), None)
+        if clear is not None:
+            concrete["Farm & Gold"] = (f"Erster Full Clear (24 Jungle-CS) bei ~{clear}:00 – Ziel ~3:30. " if clear > 4 else
+                                       f"Full Clear bis ~{clear}:00 – gutes Tempo. ") + concrete["Farm & Gold"]
+        throws = sum(1 for d in deaths if any("Objective an Gegner" in t for t in d["tags"]))
+        if throws:
+            concrete["Objectives"] = (f"{throws}× bist du ≤90 s vor einem verlorenen Objective gestorben – vor Spawn "
+                                      "lebend und mit Smite ankommen. ") + concrete["Objectives"]
+        advice = {name: concrete.get(name, "") for name in cats}
     else:
         cats, advice = {}, {}
     ranked = sorted(cats.items(), key=lambda kv: kv[1])
