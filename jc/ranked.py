@@ -19,7 +19,7 @@ def abs_lp(tier, div, lp):
     return None
 
 
-ACTIVE = {"account": None}  # account currently logged in to the League client
+ACTIVE = {"account": None, "client": None}  # account currently logged in to the League client
 
 
 def _norm(account):
@@ -68,7 +68,9 @@ def snapshot(lcu, history=None, now=None, persist=True, account=None):
         account = _client_account(lcu) if lcu else None
         if not account:
             return history or []  # unknown account: never write into someone else's history
-        ACTIVE["account"] = account
+        if ACTIVE.get("client") != account:   # follow the client only when it logs into another account –
+            ACTIVE["client"] = account          # a manual switch in the app (smurf) sticks until then
+            ACTIVE["account"] = account
     account = _norm(account)
     history = load_history(account) if history is None else history
     stats = lcu.get("/lol-ranked/v1/current-ranked-stats") if lcu else None

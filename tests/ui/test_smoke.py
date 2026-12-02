@@ -90,6 +90,7 @@ class UiSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         app.save_config = lambda cfg: None          # never write config.json from a test
+        app.run_review = lambda cfg: None           # no Riot calls from a test
         app.STATE.update({"phase": "None", "review": _review()})
         cfg = {"meta_bracket": "all", "riot_id": "Gercool#EUW", "server_url": "", "main_role": "JUNGLE", "champion_pool": ["Graves", "Viego", "Lee Sin"]}
         s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
@@ -190,6 +191,32 @@ class UiSmokeTests(unittest.TestCase):
             pg.evaluate(f"setTab='{t}'; render()")
             pg.wait_for_timeout(300)
             self.assertTrue(pg.evaluate("!!document.getElementById('s_riot') && !!document.getElementById('s_bracket')"), t)
+        self.assertEqual(errs, [])
+        pg.close()
+
+    def test_add_and_switch_smurf(self):
+        pg, errs = self.page("de")
+        pg.evaluate("go('settings')")
+        pg.wait_for_timeout(1200)
+        orig = pg.evaluate("acctData && acctData.main")
+        pg.fill("#a_add", "MeinSmurf#EUW")
+        pg.evaluate("addAcct()")
+        pg.wait_for_timeout(800)
+        names = pg.evaluate("[...document.querySelectorAll('.acct b')].map(b => b.textContent)")
+        self.assertIn("MeinSmurf", names)
+        pg.evaluate("putAccts(acctData.accounts, 'MeinSmurf#EUW')")
+        pg.wait_for_timeout(800)
+        self.assertEqual(pg.evaluate("acctData.main"), "MeinSmurf#EUW")
+        pg.evaluate("go('analyse')")
+        pg.wait_for_timeout(800)
+        self.assertGreaterEqual(pg.evaluate("document.querySelectorAll('.aswitch .chip').length"), 2)
+        pg.screenshot(path="/tmp/prev/accts_analyse.png")
+        pg.evaluate("go('settings')")
+        pg.wait_for_timeout(800)
+        pg.screenshot(path="/tmp/prev/accts_settings.png")
+        pg.evaluate(f"putAccts(acctData.accounts.filter(a => a.rid !== 'MeinSmurf#EUW'), {orig!r})")   # restore for the other tests
+        pg.wait_for_timeout(600)
+        app.STATE["review"] = _review()   # the switch cleared the games – the other tests need them
         self.assertEqual(errs, [])
         pg.close()
 

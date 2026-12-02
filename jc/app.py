@@ -238,6 +238,40 @@ def cloud(cfg, method, path, body=None):
         return None
 
 
+RID_RE = __import__("re").compile(r"^[^#]{1,24}#[^#]{1,8}$")
+
+
+def get_accounts(cfg):
+    """Main + smurfs (max 5). Merged with the mobile app's list when logged in, so both apps show the same."""
+    acc = [a for a in (cfg.get("accounts") or []) if isinstance(a, dict) and RID_RE.match(a.get("rid", ""))]
+    r = cloud(cfg, "GET", "/api/sync/accounts") or {}
+    for a in r.get("accounts") or []:
+        if RID_RE.match(a.get("rid", "")) and all(x["rid"].lower() != a["rid"].lower() for x in acc):
+            acc.append({"rid": a["rid"], "plat": a.get("plat") or cfg.get("platform", "euw1")})
+    main = cfg.get("riot_id") or ""
+    if main and RID_RE.match(main) and all(x["rid"].lower() != main.lower() for x in acc):
+        acc.insert(0, {"rid": main, "plat": cfg.get("platform", "euw1")})
+    return acc[:5]
+
+
+def set_accounts(cfg, accounts, main):
+    acc, seen = [], set()
+    for a in accounts or []:
+        rid = (a.get("rid") or "").strip()
+        if RID_RE.match(rid) and rid.lower() not in seen:
+            seen.add(rid.lower())
+            acc.append({"rid": rid, "plat": a.get("plat") or cfg.get("platform", "euw1")})
+    acc = acc[:5]
+    cfg["accounts"] = acc
+    sel = next((a for a in acc if a["rid"].lower() == (main or "").lower()), acc[0] if acc else None)
+    switched = bool(sel and sel["rid"].lower() != (cfg.get("riot_id") or "").lower())
+    if sel:
+        cfg["riot_id"], cfg["platform"] = sel["rid"], sel["plat"]
+    save_config(cfg)
+    cloud_bg(cfg, "PUT", "/api/sync/accounts", {"accounts": acc, "main": cfg.get("riot_id")})
+    return acc, switched
+
+
 def cloud_bg(cfg, method, path, body=None):
     threading.Thread(target=cloud, args=(cfg, method, path, body), daemon=True).start()
 
@@ -1135,6 +1169,9 @@ def make_handler(gd, cfg, lcu):
                 safe["riot_api_key"] = ""
                 safe["server_url"] = cfg.get("server_url", "")
                 return self._send(200, safe)
+            if self.path == "/api/accounts":
+                return self._send(200, {"accounts": get_accounts(cfg), "main": cfg.get("riot_id"),
+                                        "client": ranked.ACTIVE.get("account")})
             if self.path == "/api/sessions":
                 return self._send(200, recorder.list_sessions())
             if self.path.startswith("/clips/"):
@@ -1215,6 +1252,17 @@ def make_handler(gd, cfg, lcu):
         def do_POST(self):
             if not self._remote_ok():
                 return
+            if self.path == "/api/accounts":   # main + smurfs; choosing one makes it the shown account
+                b = self._body()
+                acc, switched = set_accounts(cfg, b.get("accounts"), b.get("main"))
+                if switched:
+                    ranked.ACTIVE["account"] = cfg["riot_id"]   # until the client logs into another account
+                    with LOCK:
+                        STATE["review"] = None
+                    COACH.clear()
+                    profile._mem.clear()
+                    threading.Thread(target=lambda: run_review(cfg), daemon=True).start()
+                return self._send(200, {"accounts": acc, "main": cfg.get("riot_id"), "switched": switched})
             if self.path == "/api/clip-mark":   # hotkey in game -> remember this moment as a clip
                 rec = REC.get("obj")
                 with LOCK:
