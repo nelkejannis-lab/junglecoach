@@ -39,3 +39,24 @@ class DeathsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WinProbTest(unittest.TestCase):
+    def test_lost_dragon_after_death_costs_win_probability(self):
+        ev = [{"type": "CHAMPION_KILL", "timestamp": 400000, "victimId": 1, "killerId": 6, "position": {"x": 10500, "y": 6000}},
+              {"type": "ELITE_MONSTER_KILL", "timestamp": 450000, "killerTeamId": 200, "monsterType": "DRAGON"}]
+        d = deaths.death_context(MATCH, tl(ev, {1: 5, 6: 7}), "me")[0]
+        self.assertLess(d["wp"], -2)
+        self.assertEqual(d["severity"], 3)
+
+    def test_fit_learns_gold_matters(self):
+        import random
+        from jc import winprob
+        random.seed(1)
+        S = []
+        for _ in range(1500):
+            x = {k: 0.0 for k in winprob.FEATS}
+            x["gd"] = random.uniform(-4, 4)
+            S.append((x, 1 if random.random() < 1 / (1 + 2.718 ** (-0.8 * x["gd"])) else 0))
+        m = winprob.fit(S, iters=200)
+        self.assertGreater(m["gd"], 0.4)

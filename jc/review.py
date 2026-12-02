@@ -198,6 +198,49 @@ def review_match(match, timeline, puuid):
     }
 
 
+def _board(match, puuid):
+    """Post-game scoreboard: all 10 players with the Moosi score (1-10, MVP/ACE) + team comparison and
+    every objective of both sides."""
+    try:
+        from .gamescore import scores
+        info = match.get("info", {})
+        sc = scores(info)
+        P = info.get("participants", [])
+        me = next((p for p in P if p.get("puuid") == puuid), {})
+        mins = max(1, info.get("gameDuration", 0) / 60)
+        players = []
+        for p in P:
+            v = sc.get(p.get("puuid"), {})
+            players.append({"team": p.get("teamId"), "me": p.get("puuid") == puuid, "champ": p.get("championName"),
+                            "name": p.get("riotIdGameName") or p.get("summonerName") or "", "role": p.get("teamPosition"),
+                            "k": p.get("kills", 0), "d": p.get("deaths", 0), "a": p.get("assists", 0),
+                            "cs": p.get("totalMinionsKilled", 0) + p.get("neutralMinionsKilled", 0),
+                            "dmg": p.get("totalDamageDealtToChampions", 0), "gold": p.get("goldEarned", 0),
+                            "vis": p.get("visionScore", 0), "score": v.get("score"), "badge": v.get("badge"),
+                            "rank": v.get("rank")})
+        teams = []
+        for t in info.get("teams", []):
+            tid, ob = t.get("teamId"), t.get("objectives", {})
+            mates = [x for x in players if x["team"] == tid]
+            teams.append({"team": tid, "win": bool(t.get("win")), "mine": tid == me.get("teamId"),
+                          "kills": sum(x["k"] for x in mates), "gold": sum(x["gold"] for x in mates),
+                          "dmg": sum(x["dmg"] for x in mates), "vis": sum(x["vis"] for x in mates),
+                          "obj": {k: (ob.get(k) or {}).get("kills", 0) for k in
+                                  ("tower", "dragon", "horde", "riftHerald", "baron", "inhibitor")}})
+        return {"players": players, "teams": teams, "mins": round(mins)}
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _tl_stats(match, timeline, me):
+    """First clear, gold diff @10, ganks before 14 – compared with the crawler's benchmarks per champion/elo."""
+    try:
+        from .tlmetrics import per_player
+        return per_player(match, timeline).get(me.get("participantId"), {}) if timeline else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _deaths(match, timeline, puuid):
     try:
         from .deaths import death_context
@@ -238,10 +281,10 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
     known = {}
     for g in (prev or {}).get("games", []):
         lv = ((g.get("deep") or {}).get("learnings") or {"v": 3}).get("v", 0)
-        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5 and lv >= 3 and "deaths" in g:  # older analyses are redone once (learning loop)
+        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5 and lv >= 3 and "board" in g:  # older analyses are redone once (learning loop)
             known[g["match_id"]] = ("jg", g)
     for g in (prev or {}).get("other_games", []):
-        if g.get("match_id") and "learnings" in g and "deaths" in g and (g["learnings"] is None or g["learnings"].get("v", 0) >= 3):   # redo once for the learning loop
+        if g.get("match_id") and "learnings" in g and "board" in g and (g["learnings"] is None or g["learnings"].get("v", 0) >= 3):   # redo once for the learning loop
             known[g["match_id"]] = ("other", g)
     games, others = [], []
     new_ids = [m for m in ids if m not in known]
@@ -265,6 +308,7 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
         stats = metrics_of(me, info.get("gameDuration", 0))
         if role != "JUNGLE":
             opp = next((o for o in info["participants"] if o["teamId"] != me["teamId"] and o.get("teamPosition") == role), None)
+            tl_o = None
             try:   # per-game coaching (top 3 good / bad + learnings) for every role, timeline when available
                 from .learnings import game_learnings
                 try:
@@ -274,11 +318,12 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
                 learn = game_learnings(m, tl_o, puuid)
             except Exception:
                 learn = None
+            stats.update(_tl_stats(m, tl_o, me))
             others.append({"match_id": mid, "champion": me["championName"], "role": role, "win": me["win"],
                            "kda": f"{me['kills']}/{me['deaths']}/{me['assists']}", "game_start": start,
                            "duration": info.get("gameDuration", 0), "stats": stats,
                            "enemy": opp["championName"] if opp else "?", "learnings": learn,
-                           "deaths": _deaths(m, tl_o, puuid),
+                           "deaths": _deaths(m, tl_o, puuid), "board": _board(m, puuid),
                            "queue": info.get("queueId", 0)})
             continue
         tl = api.get(f"/lol/match/v5/matches/{mid}/timeline")
@@ -287,9 +332,10 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
             r["deep"] = deep_analyze(m, tl, puuid)
             r["game_start"] = r["deep"]["game_start"]
             r["duration"] = info.get("gameDuration", 0)
-            r["stats"] = stats
+            r["stats"] = {**stats, **_tl_stats(m, tl, me)}
             r["role"] = "JUNGLE"
             r["deaths"] = _deaths(m, tl, puuid)
+            r["board"] = _board(m, puuid)
             r["queue"] = info.get("queueId", 0)
             games.append(r)
     newest = lambda g: -(g.get("game_start") or (g.get("deep") or {}).get("game_start") or 0)

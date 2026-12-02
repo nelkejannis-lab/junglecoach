@@ -170,6 +170,12 @@ def run_review(cfg):
         with LOCK:
             STATE["review_status"] = {"running": True, "done": done, "total": total, "account": rid}
     try:
+        try:   # win probability weights fitted on real games by the crawler (else the built-in prior)
+            from . import winprob
+            ms = META.get("stats")
+            winprob.MODEL["m"] = ms.wp_model() if ms is not None and hasattr(ms, "wp_model") else None
+        except Exception:  # noqa: BLE001
+            pass
         with LOCK:
             prev = STATE.get("review") or {}
         if (prev.get("account") or "").lower() != (rid or "").lower():
@@ -918,6 +924,9 @@ def make_handler(gd, cfg, lcu):
                     lv = STATE.get("live")
                     small = {"hud": lv.get("hud"), "game_time": lv.get("game_time"), "cs_per_min": lv.get("cs_per_min"),
                              "t": lv.get("_t"), "deaths": lv.get("deaths"), "dead": lv.get("dead")} if lv else None
+                if small and small.get("hud") and time.time() - OVERLAY.get("clip_flash", 0) < 3:
+                    small["hud"] = {**small["hud"], "now": {"text": "Clip saved – it shows up in Analyse after the game" if i18n.LANG["code"] == "en"
+                                                            else "Clip gespeichert – kommt nach dem Game in die Analyse", "tone": "good"}}
                 oc = cfg.get("overlay", {})
                 return self._send(200, {"live": small, "lang": i18n.LANG["code"], "ov_hide": oc.get("hide", []),
                                         "notes": oc.get("notes", ""),
@@ -1206,6 +1215,14 @@ def make_handler(gd, cfg, lcu):
         def do_POST(self):
             if not self._remote_ok():
                 return
+            if self.path == "/api/clip-mark":   # hotkey in game -> remember this moment as a clip
+                rec = REC.get("obj")
+                with LOCK:
+                    t = (STATE.get("live") or {}).get("_t")
+                ok = bool(rec and rec.active and t is not None and rec.mark(t))
+                if ok:
+                    OVERLAY["clip_flash"] = time.time()
+                return self._send(200, {"ok": ok})
             if self.path == "/api/refresh":
                 friends.SUMMARY.clear()
                 COACH.clear()

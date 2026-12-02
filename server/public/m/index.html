@@ -1011,6 +1011,8 @@ function gameScores(info) {
   order.forEach((u, i) => { out[u].rank = i + 1; out[u].badge = null; });
   const bw = order.find(u => out[u].win);
   if (bw) out[bw].badge = "MVP";
+  const bl = order.find(u => !out[u].win);   // ACE = best player of the losing team
+  if (bl && bw) out[bl].badge = "ACE";
   Object.values(out).forEach(v => delete v.win);
   _gsc.set(info, out);
   return out;

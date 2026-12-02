@@ -103,6 +103,9 @@ def scores(info):
     best_win = next((u for u in order if out[u]["win"]), None)
     if best_win:
         out[best_win]["badge"] = "MVP"
+        best_loss = next((u for u in order if not out[u]["win"]), None)   # ACE = best of the losing team
+        if best_loss:
+            out[best_loss]["badge"] = "ACE"
     for v in out.values():
         v.pop("win", None)
     return out

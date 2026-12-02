@@ -300,6 +300,17 @@ class Recorder:
                         "game_time_at_start": game_time, "mistakes": [], "clips": [], "region": region}
         return True
 
+    def mark(self, game_time):
+        """Strg+Shift+L in game: keep the last ~75 s as your own clip (cut after the game)."""
+        if not self.session:
+            return False
+        man = self.session.setdefault("manual", [])
+        if man and game_time - man[-1]["t"] < 10:   # double press
+            return True
+        man.append({"t": game_time, "type": "manual", "title": "Dein Clip", "why": "Mit Strg+Shift+L gespeichert",
+                    "why_en": "Saved with Ctrl+Shift+L", "pre": 75, "post": 8})
+        return True
+
     def note(self, mistakes, meta=None):
         if self.session:
             self.session["mistakes"] = mistakes
@@ -321,7 +332,7 @@ class Recorder:
             self.audio.stop()
             mux_audio(s["full"], self.audio.path)
             self.audio = None
-        s["clips"] = cut_clips(s["full"], s["mistakes"], s["game_time_at_start"], s["dir"])
+        s["clips"] = cut_clips(s["full"], s["mistakes"] + s.get("manual", []), s["game_time_at_start"], s["dir"])
         if not self.cfg["keep_full"] and s["clips"]:
             os.remove(s["full"]); s["full"] = None
         with open(os.path.join(s["dir"], "session.json"), "w", encoding="utf-8") as f:

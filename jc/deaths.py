@@ -88,11 +88,18 @@ def death_context(match, timeline, puuid):
             sev += 1
         if lvl_diff is not None and lvl_diff <= -2:
             sev += 1
+        try:   # how much win probability your team lost from this death through the next 90 s
+            from .winprob import swing
+            wp = swing(match, timeline, team, ts)
+        except Exception:  # noqa: BLE001
+            wp = None
+        if wp is not None:
+            sev = max(sev, 3 if wp <= -8 else 2 if wp <= -3 else 1)
         sev = min(3, sev)
         lesson, lesson_en = _lesson(z, enemies, lvl_diff, cost, minute, me.get("teamPosition"))
         out.append({"t": round(ts / 1000), "zone": z, "zone_de": ZONE_TXT[z][0], "zone_en": ZONE_TXT[z][1],
                     "enemies": enemies, "killer": killer.get("championName"), "lvl_diff": lvl_diff,
-                    "cost": sorted(set(cost)), "cost_en": sorted(set(cost_en)), "severity": sev,
+                    "cost": sorted(set(cost)), "cost_en": sorted(set(cost_en)), "severity": sev, "wp": wp,
                     "lesson": lesson, "lesson_en": lesson_en})
     return out
 

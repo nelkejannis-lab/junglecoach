@@ -361,6 +361,14 @@
 .dth-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dth-h .sev{margin-left:0}.dth p{margin:6px 0 2px;font-size:13px}
 .brief{display:grid;gap:10px}.brief-i{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--card2);border:1px solid var(--sep)}.brief-i p{margin:2px 0 0}
 .nxi{display:flex;gap:16px;align-items:center}.nxi img{border-radius:12px}
+.bteams{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+.bth{font-weight:800;font-size:13px;margin-bottom:6px}.btab{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:auto}.btab th{font-weight:600;color:var(--muted);text-align:left;padding:4px 6px}
+.btab td{padding:5px 6px;border-top:1px solid var(--sep);white-space:nowrap}.btab .bn{max-width:110px;overflow:hidden;text-overflow:ellipsis}.btab tr.bme td{background:rgba(94,234,212,.08)}
+.bdg{font-size:10px;font-weight:900;padding:1px 6px;border-radius:6px;margin-left:4px}.bdg.mvp{background:#f5c542;color:#2a1f00}.bdg.ace{background:#a78bfa;color:#1b1033}
+.bcmps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;margin-top:16px}.bcmp{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:12px}
+.bcmp small{grid-column:1/-1;text-align:center;color:var(--muted)}.bbar{height:6px;border-radius:4px;background:rgba(248,113,113,.55);overflow:hidden}.bbar i{display:block;height:100%;background:var(--accent,#5eead4)}
+.bobj{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}.bobj div{display:flex;flex-direction:column;align-items:center}.bobj b{font-size:16px}.bobj small{color:var(--muted);font-size:11px}
+.dmix{margin:4px 0 14px}.dmix-bar{display:flex;height:8px;border-radius:6px;overflow:hidden;background:var(--card2);margin-bottom:6px}.dmix-bar .ad{background:#fb923c}.dmix-bar .ap{background:#a78bfa}
 </style>
 <script src="/coaching-score.js"></script><script src="/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -818,7 +826,7 @@ const splash = id => `https://ddragon.leagueoflegends.com/cdn/img/champion/splas
 
 function moosiSays() {
   const c = coachData, ph = state.live ? "InGame" : state.phase;
-  if (ph === "InGame") return ["Im Spiel", "Ich schaue mit. Die wichtigsten Hinweise stehen im Overlay – Strg+Shift+J blendet es ein/aus.", "happy"];
+  if (ph === "InGame") return ["Im Spiel", "Ich schaue mit. Strg+Shift+J blendet das Overlay ein/aus, Strg+Shift+L speichert die letzten 75 s als Clip.", "happy"];
   if (ph === "ChampSelect") return ["Champ Select", "Build-Pfad und Runen sind bereit – schau in Champ Select.", "proud"];
   if ((state.review_status || {}).running) return ["Ich analysiere", "Deine letzten Games werden gerade ausgewertet …", "sleepy"];
   if (c && c.session_task && view !== "coach") return ["Deine Aufgabe", `${c.session_task.title}: ${c.session_task.drill}`, c.score >= 60 ? "proud" : "happy"];
@@ -1224,6 +1232,8 @@ function renderSelect() {
   let h = gameplanCard(cs.gameplan);
   h += card("Gegnerteam", `${cs.enemies_locked || cs.enemies.length}/5 sichtbar · Gegner-Jungler: <b>${esc(cs.enemy_jungler || "?")}</b>`,
     `<div class="chips" style="margin-bottom:12px">${cs.enemies.map(e => `<span class="chip">${esc(e)}</span>`).join("") || '<span class="muted small">Noch versteckt</span>'}</div>
+    ${p && p.count ? `<div class="dmix"><div class="dmix-bar"><i class="ad" style="width:${p.ad_share}%"></i><i class="ap" style="width:${p.ap_share}%"></i></div>
+      <div class="small"><b style="color:#fb923c">${p.ad_share}% AD</b> · <b style="color:#a78bfa">${p.ap_share}% AP</b> <span class="muted">– ${p.ad_share >= 65 ? "Rüstung lohnt sich früh" : p.ap_share >= 65 ? "Magieresistenz lohnt sich früh" : "gemischt: erst Schaden, Defensive nach Bedarf"}</span></div></div>` : ""}
      ${p.count ? `<div class="row small"><span>AD ${p.ad_share}%</span><span>AP ${p.ap_share}%</span></div>
        <div class="meter" style="height:8px;display:flex"><i style="width:${p.ad_share}%;background:var(--orange)"></i><i style="width:${p.ap_share}%;background:var(--acc)"></i></div>` : ""}
      <div style="margin-top:12px">${list(cs.notes, n => `<li class="small">${esc(n)}</li>`)}</div>`);
@@ -1232,7 +1242,8 @@ function renderSelect() {
   const rBadge = (v, big) => `<div class="rbadge ${big ? "big" : ""}" style="color:${paCol(v)};border-color:${paCol(v)}55"><b>${v.toFixed(1)}</b><span>/10</span></div>`;
   if (cs.my_rating && cs.my_champion) h += `<div class="card wide myr">${cImg(cs.my_champion_id, 64, 16)}<div style="flex:1;min-width:0">
       <div class="muted small">Deine Wahl</div><h3 style="margin:2px 0 4px">${esc(cs.my_champion)}${cs.lane_enemy ? ` <span class="muted" style="font-weight:600">vs ${esc(cs.lane_enemy)}</span>` : ""}</h3>
-      <div class="small muted">≈ ${cs.my_rating.exp_wr}% Siegchance · 5,5 = durchschnittlicher Pick</div>${partsHtml(cs.my_rating.parts)}</div>${rBadge(cs.my_rating.rating, true)}</div>`;
+      <div class="small muted">≈ ${cs.my_rating.exp_wr}% Siegchance · 5,5 = durchschnittlicher Pick</div>${partsHtml(cs.my_rating.parts)}
+      ${(cs.lane_enemy || cs.enemy_jungler) ? `<a class="btn sec small" style="margin-top:10px;display:inline-flex" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(`${cs.my_champion} vs ${cs.lane_enemy || cs.enemy_jungler} ${({TOP: "top", JUNGLE: "jungle", MIDDLE: "mid", BOTTOM: "adc", UTILITY: "support"})[cs.assigned_role] || ""} guide`)}">▶ Matchup-Video: ${esc(cs.my_champion)} vs ${esc(cs.lane_enemy || cs.enemy_jungler)}</a>` : ""}</div>${rBadge(cs.my_rating.rating, true)}</div>`;
   h += card(roleTxt ? `Pick-Vorschläge · ${roleTxt}` : "Pick-Vorschläge",
     `Bewertet wie bei iTero: Erfahrung auf dem Champ zuerst, dann Champion-Stärke in deinem Elo, Counter${cs.lane_enemy ? " gegen " + esc(cs.lane_enemy) : ""}, restliche Gegner und Schadensmix.`,
     cs.pick_suggestions.length ? `<div style="display:grid;gap:8px">${cs.pick_suggestions.slice(0, 8).map((s, i) => `<details class="pick ${i === 0 ? "best" : ""}"><summary>
@@ -1337,7 +1348,7 @@ function renderLive() {
   h += card("Build – live angepasst", "Passt sich an die Items und den Spielstand der Gegner an.", buildList(l.build) +
     (l.enemy.fed.length ? `<p class="red small">Gefüttert: ${l.enemy.fed.map(f => esc(f.name + " " + f.kda)).join(", ")}</p>` : ""));
   h += card("Fehler bisher", "Werden nach dem Spiel automatisch als Clip gespeichert.", list(l.mistakes, m => `<li><b>${esc(m.time)}</b> ${esc(m.title)}<div class="muted small">${esc(m.why)}</div></li>`));
-  return page("Live", "Hilfe während des Spiels. Das Overlay zeigt das Wichtigste direkt im Spiel (Ctrl+Shift+J ein/aus).", h);
+  return page("Live", "Hilfe während des Spiels. Strg+Shift+J: Overlay ein/aus · Strg+Shift+L: letzte 75 s als Clip speichern.", h);
 }
 
 // ------------------------------------------------------------ ANALYSE
@@ -1516,15 +1527,36 @@ function learningsCard(L, title) {
     ${fuHtml}<div class="lrn-grid">${col(L.good || [], true, "Was gut lief", "Nichts stach deutlich positiv heraus.")}${col(L.bad || [], false, "Was schlecht lief", "Keine klaren Schwächen in diesem Game.")}</div>
     ${(L.lessons || []).length ? `<div class="lrn-less"><h4>Deine Learnings fürs nächste Game</h4>${L.lessons.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${l.kind === "keep" ? '<span class="lrn-keep">Beibehalten</span> ' : ""}${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(T(l, "text").replace(/^(Beibehalten|Keep it up):? /, "")))}</p></div>`).join("")}</div>` : ""}</div>`;
 }
+// ---- post-game scoreboard: all 10 players with the Moosi score (1-10), MVP/ACE, team comparison, objectives
+function boardCard(g) {
+  const B = g.board; if (!B || !B.players) return "";
+  const en = LANG === "en", T = B.teams || [], mine = T.find(t => t.mine) || T[0], opp = T.find(t => !t.mine) || T[1];
+  const sc = v => v == null ? "–" : v.toFixed(1), col = v => v == null ? "" : v >= 7 ? "green" : v < 4.5 ? "red" : "";
+  const fmtK = n => n >= 1000 ? (n / 1000).toFixed(1) + "k" : n;
+  const row = p => `<tr class="${p.me ? "bme" : ""}"><td>${cImg(p.champ, 26, 7)}</td><td class="bn">${esc(p.name || p.champ)}${p.badge ? ` <span class="bdg ${p.badge === "MVP" ? "mvp" : "ace"}">${p.badge}</span>` : ""}</td>
+    <td><b class="${col(p.score)}">${sc(p.score)}</b></td><td>${p.k}/${p.d}/${p.a}</td><td>${p.cs}</td><td>${fmtK(p.dmg)}</td><td>${fmtK(p.gold)}</td><td>${p.vis}</td></tr>`;
+  const head = `<tr><th></th><th>${en ? "Player" : "Spieler"}</th><th>Score</th><th>KDA</th><th>CS</th><th>${en ? "Dmg" : "Schaden"}</th><th>Gold</th><th>${en ? "Vision" : "Sicht"}</th></tr>`;
+  const side = t => B.players.filter(p => p.team === t.team).sort((a, b) => ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"].indexOf(a.role) - ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"].indexOf(b.role));
+  const OBJ = [["tower", en ? "Towers" : "Türme"], ["dragon", en ? "Dragons" : "Drachen"], ["horde", "Grubs"], ["riftHerald", "Herald"], ["baron", "Baron"]];
+  const cmp = (lab, a, b) => { const tot = Math.max(1, a + b); return `<div class="bcmp"><span>${fmtK(a)}</span><div class="bbar"><i style="width:${100 * a / tot}%"></i></div><span>${fmtK(b)}</span><small>${lab}</small></div>`; };
+  return card(en ? "Scoreboard" : "Scoreboard", (en ? "Moosi score 1–10 for all 10 players · MVP = best winner, ACE = best loser" : "Moosi-Score 1–10 für alle 10 · MVP = Bester der Sieger, ACE = Bester der Verlierer"),
+    `<div class="bteams">${[mine, opp].filter(Boolean).map(t => `<div><div class="bth ${t.win ? "green" : "red"}">${t.mine ? (en ? "Your team" : "Dein Team") : (en ? "Enemies" : "Gegner")} · ${t.win ? (en ? "Win" : "Sieg") : (en ? "Loss" : "Niederlage")}</div>
+      <table class="btab">${head}${side(t).map(row).join("")}</table></div>`).join("")}</div>
+     ${mine && opp ? `<div class="bcmps">${cmp("Kills", mine.kills, opp.kills)}${cmp("Gold", mine.gold, opp.gold)}${cmp(en ? "Damage" : "Schaden", mine.dmg, opp.dmg)}${cmp(en ? "Vision" : "Sicht", mine.vis, opp.vis)}</div>
+     <div class="bobj">${OBJ.map(([k, lab]) => `<div><b>${mine.obj[k] || 0}<span class="muted"> : ${opp.obj[k] || 0}</span></b><small>${lab}</small></div>`).join("")}</div>` : ""}`, true);
+}
 function deathsCard(g) {   // every role: where you died, how many enemies, what it cost + the clip
   const D = g.deaths || [], en = LANG === "en", clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 8);
   if (!D.length && !g.clips) return "";
   const zones = {}; D.forEach(d => zones[d.zone] = (zones[d.zone] || 0) + 1);
   const top = Object.entries(zones).sort((a, b) => b[1] - a[1])[0], costly = D.filter(d => d.cost.length).length;
   const head = D.length ? `${D.length} ${en ? "deaths" : "Tode"} · ${costly} ${en ? "cost an objective/tower" : "haben ein Objective/Turm gekostet"}${top && top[1] >= 2 ? ` · ${top[1]}× ${esc(en ? D.find(d => d.zone === top[0]).zone_en : D.find(d => d.zone === top[0]).zone_de)}` : ""}` : "Keine Tode – stark!";
-  return card("Tode verstehen", head, `${D.map(d => { const c = clipFor(d.t), m = Math.floor(d.t / 60), sec = String(d.t % 60).padStart(2, "0");
+  const worst = D.filter(d => d.wp != null).sort((a, b) => a.wp - b.wp)[0];
+  const head2 = worst && worst.wp <= -3 ? head + ` · ${en ? "most expensive" : "teuerster"}: ${Math.floor(worst.t / 60)}:${String(worst.t % 60).padStart(2, "0")} (${worst.wp.toFixed(1).replace(".", en ? "." : ",")} %)` : head;
+  return card("Tode verstehen", head2, `${D.map(d => { const c = clipFor(d.t), m = Math.floor(d.t / 60), sec = String(d.t % 60).padStart(2, "0");
     return `<div class="dth"><div class="dth-h"><b>${m}:${sec}</b><span class="sev sev${d.severity}">${sevTxt(d.severity)}</span>
       <span class="small muted">${esc(en ? d.zone_en : d.zone_de)} · ${d.enemies} ${en ? "enemies" : "Gegner"}${d.killer ? " · " + cImg(d.killer, 18, 5) + " " + esc(d.killer) : ""}${d.lvl_diff != null && d.lvl_diff < 0 ? ` · <span class="orange">${-d.lvl_diff} Level ${en ? "behind" : "zurück"}</span>` : ""}${d.cost.length ? ` · <span class="red">${en ? "lost" : "verloren"}: ${esc((en ? d.cost_en : d.cost).join(", "))}</span>` : ""}</span></div>
+      ${d.wp != null && d.wp <= -1 ? `<div class="small" style="margin-top:4px">${en ? "Win chance" : "Siegchance"} <b class="red">${d.wp > 0 ? "+" : ""}${d.wp.toFixed(1).replace(".", en ? "." : ",")} %</b> ${en ? "in the 90 s after" : "in den 90 s danach"}</div>` : ""}
       <p>💡 ${esc(en ? d.lesson_en : d.lesson)}</p>
       ${c ? `<a class="small" href="#" onclick='selClip={sid:${JSON.stringify(g.session_id)},file:${JSON.stringify(c.file)}};render();return false'>▶ Clip ansehen</a>` : ""}</div>`; }).join("")}
     ${g.clips ? `<div style="margin-top:18px"><b>Clips dieses Games</b><div style="margin-top:8px">${clipPlayer(g.session_id, g.clips)}</div></div>` : ""}`, true);
@@ -1769,7 +1801,7 @@ function gamesPanel(r) {
   const g = all[selGame];
   return `<div class="card wide an-split"><div class="an-list">${list}
       ${pages > 1 ? `<div class="pager"><button class="btn sec" ${anPage ? "" : "disabled"} onclick="anPage--;render()">‹</button><span class="small muted">${LANG === "en" ? "Page" : "Seite"} ${anPage + 1} / ${pages}</span><button class="btn sec" ${anPage < pages - 1 ? "" : "disabled"} onclick="anPage++;render()">›</button></div>` : ""}</div>
-    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g ? gameStatsCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") + deathsCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
+    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g ? gameStatsCard(g) + boardCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") + deathsCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
 }
 function renderAnalyse() {
   const r = reviewData;

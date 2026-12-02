@@ -7,6 +7,7 @@ Hotkey Ctrl+Shift+J: show/hide.  Ctrl+Shift+K: move mode (drag with mouse, press
 import ctypes
 import json
 import sys
+import threading
 import urllib.request
 
 BG, CARD, CHIP, TXT, MUTED = "#0a0e18", "#131a2e", "#1b2440", "#eef2ff", "#8b93a7"
@@ -1018,6 +1019,7 @@ def run(url, cfg):
         _set_clickthrough(hwnd, True)
         ctypes.windll.user32.RegisterHotKey(None, 1, MOD_CONTROL | MOD_SHIFT, 0x4A)  # J
         ctypes.windll.user32.RegisterHotKey(None, 2, MOD_CONTROL | MOD_SHIFT, 0x4B)  # K
+        ctypes.windll.user32.RegisterHotKey(None, 3, MOD_CONTROL | MOD_SHIFT, 0x4C)  # L: save clip
 
     def show(im):
         st["img"] = im
@@ -1053,6 +1055,13 @@ def run(url, cfg):
                 icons[iid] = None
         return icons[iid]
 
+    def _post_clip_mark():
+        try:
+            urllib.request.urlopen(urllib.request.Request(url + "/api/clip-mark", data=b"{}", method="POST",
+                                                          headers={"Content-Type": "application/json"}), timeout=3).read()
+        except Exception:  # noqa: BLE001
+            pass
+
     def poll_hotkeys():
         if win:
             msg = MSG()
@@ -1061,6 +1070,8 @@ def run(url, cfg):
                     st["visible"] = not st["visible"]
                 elif msg.wParam == 2:
                     set_move(not st["move"])
+                elif msg.wParam == 3:
+                    threading.Thread(target=_post_clip_mark, daemon=True).start()
         apply_visibility()
         root.after(40, poll_hotkeys)
 

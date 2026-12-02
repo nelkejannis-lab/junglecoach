@@ -96,10 +96,10 @@ def drill(metric, role):
 # values that make no sense for a role (junglers and supports don't farm lane minions, laners no jungle camps)
 NOT_FOR_ROLE = {
     "JUNGLE": {"cs10"},
-    "UTILITY": {"cs10", "jcs10", "scuttles", "enemy_jungle", "early_kills", "gpm", "dmg_share", "solo_kills"},
-    "TOP": {"jcs10", "scuttles", "enemy_jungle", "early_kills"},
-    "MIDDLE": {"jcs10", "scuttles", "enemy_jungle", "early_kills"},
-    "BOTTOM": {"jcs10", "scuttles", "enemy_jungle", "early_kills", "solo_kills"},
+    "UTILITY": {"clear", "ganks14", "cs10", "jcs10", "scuttles", "enemy_jungle", "early_kills", "gpm", "dmg_share", "solo_kills"},
+    "TOP": {"clear", "ganks14", "jcs10", "scuttles", "enemy_jungle", "early_kills"},
+    "MIDDLE": {"clear", "ganks14", "jcs10", "scuttles", "enemy_jungle", "early_kills"},
+    "BOTTOM": {"clear", "ganks14", "jcs10", "scuttles", "enemy_jungle", "early_kills", "solo_kills"},
 }
 # depends on the champion's kit, not on how well you play (Jinx has almost no CC, Leona a lot) -> never a coaching goal
 KIT_METRICS = {"cc"}
@@ -126,6 +126,8 @@ def _fmt(metric, v):
     if v is None:
         return "–"
     unit = METRICS.get(metric, ("", True, ""))[2]
+    if metric == "clear":
+        return f"{int(v) // 60}:{int(v) % 60:02d}"
     return f"{round(v, 1) if isinstance(v, float) and v < 10 else round(v)}{unit}"
 
 

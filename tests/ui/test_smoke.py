@@ -54,7 +54,16 @@ def _review():
                "game_start": now - 600, "stats": {"cs10": 66, "kp": 58, "dmg_share": 27, "dpm": 690, "gpm": 430, "vpm": .9, "cw": 3}, "learnings": l2,
                "deaths": [{"t": 905, "zone": "jungle_enemy", "zone_de": "im Gegner-Jungle", "zone_en": "in the enemy jungle", "enemies": 3,
                            "killer": "Viego", "lvl_diff": -2, "cost": ["Drache"], "cost_en": ["Dragon"], "severity": 3,
-                           "lesson": "Im Gegner-Jungle nur mit Prio deiner Lanes und Sicht.", "lesson_en": "Only enter the enemy jungle with lane priority and vision."}]}]
+                           "lesson": "Im Gegner-Jungle nur mit Prio deiner Lanes und Sicht.", "lesson_en": "Only enter the enemy jungle with lane priority and vision.", "wp": -9.4}],
+               "board": {"mins": 31, "players": [{"team": 100 if i < 5 else 200, "me": i == 2, "champ": c, "name": f"Player{i}", "role": r,
+                          "k": 3 + i % 4, "d": 2 + i % 3, "a": 5, "cs": 180 + i * 7, "dmg": 14000 + i * 900, "gold": 10000 + i * 300, "vis": 20 + i,
+                          "score": [7.8, 6.1, 6.6, 5.2, 4.9, 6.9, 5.5, 4.1, 3.6, 5.0][i], "badge": {0: "MVP", 5: "ACE"}.get(i), "rank": i + 1}
+                         for i, (c, r) in enumerate(zip(["Darius", "Graves", "Jinx", "Ahri", "Lulu", "Aatrox", "Viego", "Orianna", "Kaisa", "Nautilus"],
+                                                        ["TOP", "JUNGLE", "BOTTOM", "MIDDLE", "UTILITY"] * 2))],
+                         "teams": [{"team": 100, "win": True, "mine": True, "kills": 24, "gold": 58000, "dmg": 88000, "vis": 120,
+                                    "obj": {"tower": 8, "dragon": 3, "horde": 4, "riftHerald": 1, "baron": 1, "inhibitor": 1}},
+                                   {"team": 200, "win": False, "mine": False, "kills": 15, "gold": 49000, "dmg": 71000, "vis": 98,
+                                    "obj": {"tower": 3, "dragon": 1, "horde": 2, "riftHerald": 0, "baron": 0, "inhibitor": 0}}]}}]
     learnings.follow_up([{"start": g["game_start"], "role": g["role"], "learnings": g["learnings"]} for g in others])
     return {"games": [], "other_games": others, "account": "Gercool#EUW", "summary": {"tips": []}}
 

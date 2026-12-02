@@ -143,6 +143,8 @@ METRICS = {
     "enemy_jungle": ("Gegnerische Camps gefarmt", True, ""), "drag": ("Drachen-Beteiligung", True, ""),
     "dmg_share": ("Schadensanteil im Team", True, "%"), "solo_kills": ("Solo-Kills", True, ""),
     "dead_share": ("Zeit tot", False, "%"), "cc": ("CC-Zeit auf Gegnern (s)", True, ""),
+    "clear": ("Erster Full Clear (s)", False, "s"), "gd10": ("Gold-Differenz @10", True, ""),
+    "ganks14": ("Ganks vor 14 Min (Kill/Assist auf Lane)", True, ""),
 }
 
 
@@ -1114,6 +1116,14 @@ class AggStats(MetaStats):
     def current_patch(self):
         r = self._a("SELECT v FROM meta WHERE k='patch'")
         return r[0][0] if r else super().current_patch()
+
+    def wp_model(self):
+        """Win probability weights fitted by the crawler on real ranked games (None until enough data)."""
+        r = self._a("SELECT v FROM meta WHERE k='wp_model'")
+        try:
+            return json.loads(r[0][0]) if r else None
+        except (ValueError, TypeError):
+            return None
 
     def total(self, patch=None):
         r = self._a("SELECT v FROM meta WHERE k='rows'")
