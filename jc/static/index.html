@@ -373,6 +373,7 @@
 .acct.on{border-color:rgba(94,234,212,.55);background:rgba(94,234,212,.08);cursor:default}.acct .adot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.28);flex:none}.acct.on .adot{background:#34d399}
 .rchip{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(52,211,153,.16);color:#34d399}
 .aswitch{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.aswitch .chip{cursor:pointer}.aswitch .chip.on{border-color:rgba(94,234,212,.6);background:rgba(94,234,212,.12);color:#fff}
+.rauto{display:flex;gap:12px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--sep)}
 </style>
 <script src="/coaching-score.js"></script><script src="/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -760,7 +761,7 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dat
 function go(v) {
   view = v; document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("act", x.dataset.v === v));
   if (v === "settings") { loadAccount(); ovSet({}); recSet({}); loadMyProfile(); PK = {}; profMsg = ""; poolSel = null; poolQ = ""; if (!champList.length) loadChampList().then(poolRefresh); }
-  if (v === "profile" && !profData && !profLoading) loadProfile(); if (v === "ranked") loadRanked(); if (v === "meta") { loadMeta(); loadTier(); } if (v === "settings") loadCfg(); if (v === "analyse") { loadSessions(); loadReviewData(); } if ((v === "select" || v === "coach") && !reviewData) loadReviewData();
+  if (v === "profile" && !profData && !profLoading) loadProfile(); if (v === "ranked") loadRanked(); if (v === "meta") { loadMeta(); loadTier(); } if (v === "settings") loadCfg(); if (v === "analyse") { loadSessions(); loadReviewData(); } if ((v === "select" || v === "coach") && !reviewData) loadReviewData(); if (v === "select" && !cfgData) loadCfg();
   if (v === "coach") loadCoach();
   if (!acctData && v !== "settings") loadAccts();
   if (v === "friends") { loadFriends(); if (friendView) friendCoachLoad(friendView); }
@@ -1264,6 +1265,9 @@ function renderSelect() {
       `<div class="big" style="font-size:22px">${esc(r.display.primary)} <span class="muted">+</span> ${esc(r.display.secondary)}</div>
        <div class="chips" style="margin:10px 0">${r.display.runes.map((x, i) => `<span class="chip"${i === 0 ? ' style="background:var(--acc);color:#fff"' : ""}>${esc(x)}</span>`).join("")}</div>
        <p class="small muted">${esc(r.why.join(" · "))}</p>
+       <div class="rauto"><label class="switch" style="margin:0;flex:1"><span>Automatisch setzen</span><input type="checkbox" ${(cfgData || {}).auto_import_runes !== false ? "checked" : ""} onchange="setAuto('auto_import_runes', this.checked)"></label>
+         ${(cfgData || {}).auto_import_runes === false ? `<button class="btn sec" onclick="applyRunes()">Runen jetzt setzen</button>` : ""}</div>
+       ${msg.runes ? `<p class="small muted" style="margin:6px 0 0">${esc(msg.runes)}</p>` : ""}
        <div class="row" style="border:0"><span class="small ${cs.runes_imported ? "green" : "muted"}">${esc(cs.runes_import_msg || msg.runes || "Automatisch setzen ist in den Einstellungen aus.")}</span>
        <button class="btn sec" onclick="applyRunes()">Jetzt setzen</button></div>`);
     h += card("Build", "Reihenfolge der Kern-Items. Abzeichen zeigen, woher die Empfehlung kommt.", buildList(cs.build) +
@@ -2365,7 +2369,7 @@ function renderSettings() {
       <label class="f">Dein Champion-Pool</label><div id="poolbox">${poolHtml()}</div>
       <label class="f">Statistiken aus welchem Elo?</label><select class="f" id="s_bracket">
         ${[["auto", "Automatisch (mein Rang)"], ["all", "Alle Elos"], ["low", "Iron–Silver"], ["mid", "Gold–Platin"], ["high", "Emerald–Diamond"], ["apex", "Master+"]].map(([v, t]) => `<option value="${v}" ${v === c.meta_bracket ? "selected" : ""}>${t}</option>`).join("")}</select>
-      <div class="switch"><span>Runen automatisch setzen<div class="small muted">Bei jedem neuen Gegner-Pick, final wenn alle 5 drin sind.</div></span><input type="checkbox" id="s_auto" ${c.auto_import_runes !== false ? "checked" : ""}></div>
+      <div class="switch"><span>Runen automatisch setzen<div class="small muted">Bei jedem neuen Gegner-Pick, final wenn alle 5 drin sind. Aus = Moosi zeigt sie nur, du setzt sie per Knopf. Speichert sofort.</div></span><input type="checkbox" id="s_auto" ${c.auto_import_runes !== false ? "checked" : ""} onchange="setAuto('auto_import_runes', this.checked)"></div>
       <label class="f">Games im Profil</label><input class="f" id="s_pgames" type="number" min="5" max="50" value="${c.profile_games || 20}">
       <label class="f">Games pro Analyse</label><input class="f" id="s_games" type="number" min="5" max="50" value="${c.review_games || 20}">`) + save) +
     pane("launcher", card("Rechtliches", "", `<ul class="clean small">
@@ -2523,6 +2527,16 @@ async function loadReview() {
   msg.review = "Lade Games… (ca. 1 Minute)"; render();
   const r = await getJson("/api/review"); msg.review = r.error || "";
   if (!r.error) { reviewData = sortReview(r); selGame = 0; anPage = 0; loadRanked(); coachData = null; loadCoach(); }
+  render();
+}
+async function setAuto(k, v) {   // automation switches save immediately (no "Sichern" needed)
+  try { await fetch("/api/config", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({[k]: v})}); if (cfgData) cfgData[k] = v; msg.cfg = v ? "Automatik an ✓" : "Automatik aus ✓"; }
+  catch (e) { msg.cfg = "Fehler: " + e.message; }
+  render();
+}
+async function applyRunes() {
+  msg.runes = "Setze Runen …"; render();
+  try { const r = await (await fetch("/api/runes/apply", {method: "POST"})).json(); msg.runes = r.ok ? "Runen gesetzt ✓" : (r.error || "Fehler"); } catch (e) { msg.runes = e.message; }
   render();
 }
 async function saveCfg() {

@@ -21,7 +21,8 @@ REC = {"obj": None}
 META = {"stats": None, "crawler": None}
 BUILD_CACHE = {}
 GPM_BENCH = {}
-OVERLAY = {"move": False, "pick": None}  # move mode requested from the app (settings button)
+OVERLAY = {"move": False, "pick": None}
+LCU_REF = {"lcu": None}   # the client connection of the poll loop (for manual actions like "set runes now")  # move mode requested from the app (settings button)
 REVIEW_CACHE = os.path.join(ROOT, "review_cache.json")
 EDITABLE = ["language", "role_auto", "main_role", "riot_id", "platform", "riot_api_key", "champion_pool", "auto_import_runes", "review_games", "profile_games",
             "meta_bracket", "meta_max_matches"]
@@ -659,6 +660,7 @@ def poll_loop(gd, cfg, lcu):
                 if HIST_CACHE.get("acc") != acc_ or time.time() - HIST_CACHE.get("at", 0) > 600:
                     HIST_CACHE.update(acc=acc_, at=time.time(),
                                       games=[v for k, v in load_history(acc_).items() if not k.startswith("__")])
+                LCU_REF["lcu"] = lcu
                 cs = champselect.analyze(gd, lcu.champ_select(), cfg, meta_stats(gd), current_bracket(cfg),
                                          HIST_CACHE.get("games"))
                 # auto-import runes: again whenever champion or enemy jungler (matchup) changes
@@ -1263,6 +1265,16 @@ def make_handler(gd, cfg, lcu):
                     profile._mem.clear()
                     threading.Thread(target=lambda: run_review(cfg), daemon=True).start()
                 return self._send(200, {"accounts": acc, "main": cfg.get("riot_id"), "switched": switched})
+            if self.path == "/api/runes/apply":   # manual: set the recommended runes now (auto import off)
+                with LOCK:
+                    cs = STATE.get("champ_select")
+                if not cs or not cs.get("runes"):
+                    return self._send(200, {"ok": False, "error": "Kein Champ Select mit Runen-Empfehlung aktiv"})
+                r = cs["runes"]
+                res = LCU_REF["lcu"].set_rune_page(f"JC {cs['my_champion']}", r["primaryStyleId"], r["subStyleId"],
+                                                   r["selectedPerkIds"]) if LCU_REF.get("lcu") else {"error": "Client nicht verbunden"}
+                err = (res or {}).get("error")
+                return self._send(200, {"ok": not err, "error": err})
             if self.path == "/api/clip-mark":   # hotkey in game -> remember this moment as a clip
                 rec = REC.get("obj")
                 with LOCK:
