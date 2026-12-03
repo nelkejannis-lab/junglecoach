@@ -7,7 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from .gamescore import SR_QUEUES
+from .gamescore import SR_QUEUES, is_ranked
 
 REGION_ROUTING = {"euw1": "europe", "eun1": "europe", "tr1": "europe", "ru": "europe",
                   "na1": "americas", "br1": "americas", "la1": "americas", "la2": "americas",
@@ -348,7 +348,7 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
         follow_up(entries)
     except Exception:
         pass
-    return {"games": games, "other_games": others, "summary": summarize(games), "skipped": sorted(skipped)[-200:],
+    return {"games": games, "other_games": others, "summary": summarize([g for g in games if is_ranked(g)]), "skipped": sorted(skipped)[-200:],
             "ids": ids}
 
 

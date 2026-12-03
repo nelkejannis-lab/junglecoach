@@ -57,5 +57,18 @@ class IncrementalReviewTest(unittest.TestCase):
         self.assertEqual(r["other_games"][0]["queue"], 440)
 
 
+    def test_normals_shown_but_not_rated(self):
+        from jc.gamescore import is_ranked
+        self.assertTrue(is_ranked({"queue": 420}) and is_ranked({"queue": 440}) and is_ranked({}))
+        self.assertFalse(is_ranked({"queue": 400}) or is_ranked({"queue": 480}))
+        import tempfile, os
+        from jc import app
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(app, "HISTORY_DIR", d):
+            h = app.save_history("x#1", {"games": [], "other_games": [
+                {"match_id": "A", "stats": {"kp": 1}, "queue": 420}, {"match_id": "B", "stats": {"kp": 1}, "queue": 480}]})
+        self.assertIn("A", h)
+        self.assertNotIn("B", h)
+
+
 if __name__ == "__main__":
     unittest.main()

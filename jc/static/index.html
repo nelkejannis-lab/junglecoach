@@ -374,6 +374,7 @@
 .rchip{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(52,211,153,.16);color:#34d399}
 .aswitch{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.aswitch .chip{cursor:pointer}.aswitch .chip.on{border-color:rgba(94,234,212,.6);background:rgba(94,234,212,.12);color:#fff}
 .rauto{display:flex;gap:12px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--sep)}
+.qchip{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:rgba(94,234,212,.14);color:#5eead4;vertical-align:middle}.qchip.norm{background:rgba(148,163,184,.16);color:#cbd5e1}
 </style>
 <script src="/coaching-score.js"></script><script src="/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -738,7 +739,7 @@ function pageMetrics() {
   switch (view) {
     case "coach": return [m("Moosi-Score", sc), m("Trend · letzte 5", A && A.trend != null ? (A.trend >= 0 ? "+" : "") + A.trend.toFixed(1) : null, A && A.trend != null ? (A.trend >= 0 ? "green" : "red") : ""),
       m("Trainingsfokus", A && A.weaknesses[0] ? A.weaknesses[0].label : null)];
-    case "analyse": return [m("Geprüfte Games", reviewData ? anAll(reviewData).length : 0), wr, m("Moosi-Score", sc)];
+    case "analyse": return [m("Geprüfte Games", reviewData ? anAll(reviewData).length : 0), wr, m("Moosi-Score · Ranked", sc)];
     case "profile": case "ranked": return [m("Rang", rank), m("LP", solo && solo.lp != null ? solo.lp : null), wr];
     case "friends": return [m("Online", fl.filter(f => ["online", "ingame"].includes(st(f))).length, "green"), m("Im Spiel", fl.filter(f => st(f) === "ingame").length), m("Freunde", fl.length)];
     case "select": { const pool = (cfgData || {}).champion_pool || [], br = {auto: "mein Rang", all: "alle Elos", low: "Iron–Silver", mid: "Gold–Platin", high: "Emerald–Diamond", apex: "Master+"};
@@ -1735,7 +1736,10 @@ const PA_ROLE = {TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "Bot", UTI
 const paCol = v => v >= 7 ? "#34d399" : v >= 5.5 ? "#22d3ee" : v >= 4 ? "#fbbf24" : "#f87171";
 
 let anTab = "games", anPage = 0;
-const anRows = () => (!profQuery && profData && !profData.error && profData.games) || [];
+// the rating (score, winrate, trend, coach, goals) only uses RANKED games – normals (draft, swift …) are shown, not rated
+const RANKED_Q = new Set([420, 440]), QLAB = {400: "Draft", 430: "Blind", 480: "Swift", 490: "Quickplay", 440: "Flex", 700: "Clash"};
+const isRanked = g => { const q = g.queue_id != null ? g.queue_id : g.queue; return q == null || typeof q === "string" ? (q == null || /solo|flex|rangliste|ranked/i.test(q)) : RANKED_Q.has(q); };
+const anRows = () => ((!profQuery && profData && !profData.error && profData.games) || []).filter(isRanked);
 function analysisFocus(analysis) {
   const change = analysis.change;
   const progress = change && Math.abs(change.delta) >= .1 ? '<p class="small"><b>Dein Verlauf · ' + esc(change.label) + '</b><br>' + (change.delta > 0 ? '+' : '') + change.delta.toFixed(1) + ' Punkte · letzte 10 Matches gegenüber den 10 davor</p>' : "";
@@ -1807,7 +1811,7 @@ function gamesPanel(r) {
   const per = 10, pages = Math.ceil(all.length / per), from = anPage * per;
   const list = all.slice(from, from + per).map((g, j) => { const i = from + j, sc = g.deep ? g.deep.categories.reduce((t, c) => t + c.score, 0) / g.deep.categories.length / 10 : null;
     return `<div class="gl ${i === selGame ? "sel" : ""} ${g.win ? "w" : "l"}" onclick="selGame=${i};replayMin=15;selClip=null;render()">
-      ${cImg(g.champion, 34, 9)}<div style="flex:1;min-width:0"><b>${esc(g.champion)}</b> <span class="muted small">vs ${esc(g.enemy_jungler || g.enemy || "?")}</span>${g.role && g.role !== "JUNGLE" ? ` <span class="rolechip">${esc(ROLE_DE[g.role] || g.role)}</span>` : ""}
+      ${cImg(g.champion, 34, 9)}<div style="flex:1;min-width:0"><b>${esc(g.champion)}</b> <span class="muted small">vs ${esc(g.enemy_jungler || g.enemy || "?")}</span>${g.role && g.role !== "JUNGLE" ? ` <span class="rolechip">${esc(ROLE_DE[g.role] || g.role)}</span>` : ""}${QLAB[g.queue] ? ` <span class="qchip ${RANKED_Q.has(g.queue) ? "" : "norm"}">${QLAB[g.queue]}</span>` : ""}
       <div class="small muted">${g.win ? '<span class="green">Sieg</span>' : '<span class="red">Niederlage</span>'} · ${esc(g.kda)} · ${gStart(g) ? ago(gStart(g)) : ""}${g.clips ? " · 🎬" : ""}</div></div>
       ${sc != null ? `<span class="spill" style="color:${paCol(sc)};border-color:${paCol(sc)}55">${Math.max(1, sc).toFixed(1)}</span>` : ""}</div>`; }).join("");
   const g = all[selGame];

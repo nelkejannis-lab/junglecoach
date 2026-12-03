@@ -10,6 +10,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .gamescore import is_ranked
 from . import champselect, deep, friends, live, meta, meta_cloud, profile, ranked, recorder, review
 from .ddragon import GameData
 from .lcu import LCU
@@ -114,7 +115,7 @@ def save_history(account, res):
     the review itself only holds the most recent games."""
     hist = load_history(account)
     for g in (res.get("games") or []) + (res.get("other_games") or []):
-        if g.get("match_id") and g.get("stats"):
+        if g.get("match_id") and g.get("stats") and is_ranked(g):   # normals never count for progress
             hist[g["match_id"]] = {"game_start": g.get("game_start"), "champion": g.get("champion"),
                                    "role": g.get("role") or "JUNGLE", "win": g.get("win"), "stats": g["stats"]}
     meta_ = hist.pop("__meta", None)
@@ -475,7 +476,7 @@ def coach_plan(gd, cfg, rev, cache=None):
     from . import coach
     import hashlib
     cache = COACH if cache is None else cache
-    games = (rev.get("games") or []) + (rev.get("other_games") or [])
+    games = [g for g in (rev.get("games") or []) + (rev.get("other_games") or []) if is_ranked(g)]   # coach = ranked only
     others = []
     if cfg.get("coach_all_accounts", True):   # smurf games count for the coach too (same player, more data)
         seen = {g.get("match_id") for g in games}
@@ -483,7 +484,7 @@ def coach_plan(gd, cfg, rev, cache=None):
             if a.get("rid", "").lower() == (rev.get("account") or "").lower():
                 continue
             r2 = load_review_file(a["rid"]) or {}
-            add = [g for g in (r2.get("games") or []) + (r2.get("other_games") or []) if g.get("match_id") not in seen]
+            add = [g for g in (r2.get("games") or []) + (r2.get("other_games") or []) if g.get("match_id") not in seen and is_ranked(g)]
             if add:
                 others.append(a["rid"])
                 games += add

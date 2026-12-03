@@ -861,8 +861,10 @@ function analyzeWindow(rows) {
 const PA_ROLE = {TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "Bot", UTILITY: "Support"};
 const paCol = v => v >= 7 ? "#34d399" : v >= 5.5 ? "#22d3ee" : v >= 4 ? "#fbbf24" : "#f87171";
 
+// rating = ranked only (solo 420 / flex 440); normals like draft and swift are shown, not rated
+const isRankedM = g => [420, 440].includes(((g.m || {}).info || {}).queueId);
 function paRows(games) {
-  return (games || []).map(g => {
+  return (games || []).filter(isRankedM).map(g => {
     const p = g.p, m = g.m.info, mins = Math.max(1, m.gameDuration / 60), T = m.participants.filter(x => x.teamId === p.teamId);
     const sum = k => T.reduce((t, x) => t + (x[k] || 0), 0) || 1;
     return {win: p.win, champion: p.championName, name: nameOf(p.championName), pos: p.teamPosition || "", remake: m.gameDuration < 300,
@@ -1022,7 +1024,7 @@ const SPELL = {1: "SummonerBoost", 3: "SummonerExhaust", 4: "SummonerFlash", 6: 
 const sImg = id => SPELL[id] ? `<img src="${DD()}/img/spell/${SPELL[id]}.png" decoding="async" onerror="imgFb(this)">` : "<i></i>";
 const POS = {TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "ADC", UTILITY: "Support"};
 const POS_ORDER = {TOP: 0, JUNGLE: 1, MIDDLE: 2, BOTTOM: 3, UTILITY: 4};
-const QUEUE = {420: "Solo/Duo", 440: "Flex", 400: "Normal", 430: "Normal", 450: "ARAM", 490: "Quickplay", 1700: "Arena", 1900: "URF"};
+const QUEUE = {420: "Solo/Duo", 440: "Flex", 400: "Draft", 430: "Blind", 480: "Swift", 450: "ARAM", 490: "Quickplay", 1700: "Arena", 1900: "URF"};
 
 // ---- per-game coaching: top 3 good / top 3 bad + learnings. Same logic as jc/learnings.py (shared test in tests/test_learnings.py)
 const LRN_CS10 = {TOP: 70, MIDDLE: 75, BOTTOM: 75, JUNGLE: 55};
@@ -1399,12 +1401,13 @@ const bar2 = (label, a, b, fmt, higher = true) => {
 // ---- stats tab
 function vStats() {
   if (!S.me.riot_id) return `<h1>Stats</h1>${setupCard()}`;
-  const A = agg(S.games);
+  const A = agg((S.games || []).filter(isRankedM));
+  if (!A && (S.games || []).length) return `<h1>Deine <span class="g">Stats</span></h1><div class="card"><p class="muted">Noch keine Ranked-Games in deiner Liste – Normals (Draft, Swift) zählen nicht in die Wertung.</p></div>`;
   if (!A) return `<h1>Deine <span class="g">Stats</span></h1><div class="skel"></div><div class="skel"></div><div class="skel"></div>`;
   const tile = (v, l, cls = "") => `<div class="stat"><b class="${cls}">${v}</b><span>${l}</span></div>`;
   const bestP = A.best.p, worstP = A.worst.p;
   const c = S.coach;
-  return `<h1>Deine <span class="g">Stats</span></h1><p class="sub">Letzte ${A.n} Games · alle Queues</p>${coachingBlock((S.games || []).map(({m,p}) => ({id:m.metadata.matchId,role:p.teamPosition,queue:m.info.queueId})),S.acct?.puuid,true)}${paCard(playerAnalysis(paRows(S.games)))}
+  return `<h1>Deine <span class="g">Stats</span></h1><p class="sub">Letzte ${A.n} Ranked-Games · Normals zählen nicht in die Wertung</p>${coachingBlock((S.games || []).map(({m,p}) => ({id:m.metadata.matchId,role:p.teamPosition,queue:m.info.queueId})),S.acct?.puuid,true)}${paCard(playerAnalysis(paRows(S.games)))}
     <div class="card"><div class="stats">${tile(A.wr + "%", "Winrate", A.wr >= 50 ? "green" : "red")}${tile(A.score.toFixed(1), "Ø Game-Score", A.score >= 6 ? "green" : A.score < 4.5 ? "red" : "")}${tile(A.kda, "KDA")}${tile(A.kp + "%", "Kill-Beteil.")}
       ${tile(A.csm, "CS / Min")}${tile(A.gpm, "Gold / Min")}${tile(A.vpm, "Vision / Min")}</div>
       <div class="dots" style="margin-top:12px">${A.form.slice().reverse().map(w => `<i class="${w ? "w" : ""}"></i>`).join("")}<span class="muted small" style="margin-left:6px">${A.wins} Siege · Ø ${A.avgk}/${A.deaths}/${A.avga}</span></div></div>

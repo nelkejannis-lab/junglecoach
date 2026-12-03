@@ -13,7 +13,15 @@ The same formula runs in the mobile/web app (server/public/m/index.html, gameSco
 tests/test_gamescore.py has shared reference cases.
 """
 VERSION = 4
-SR_QUEUES = {400, 420, 430, 440, 490, 700, 0}   # Summoner's Rift (draft, solo, blind, flex, quickplay, clash, custom)
+SR_QUEUES = {400, 420, 430, 440, 480, 490, 700, 0}   # Summoner's Rift (draft, solo, blind, flex, swiftplay, quickplay, clash, custom)
+RANKED_QUEUES = {420, 440}
+QUEUE_LABEL = {420: "Solo/Duo", 440: "Flex", 400: "Draft", 430: "Blind", 480: "Swift", 490: "Quickplay", 700: "Clash", 0: "Custom"}
+
+
+def is_ranked(g):
+    """Ranked game? Old saved games without a queue were only ranked (solo) – they count as ranked."""
+    q = g.get("queue") if isinstance(g, dict) else g
+    return q is None or q in RANKED_QUEUES
 
 REF = {   # "good" = 1.0 per role
     "TOP": {"csm": 6.6, "gold": .22, "dmg": .23, "kp": .40, "obj": .25, "vpm": .55, "d10": 1.6},
