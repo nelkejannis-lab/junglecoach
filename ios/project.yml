@@ -14,8 +14,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Moosi
-        CFBundleShortVersionString: "1.23.1"
-        CFBundleVersion: "71"
+        CFBundleShortVersionString: "1.23.2"
+        CFBundleVersion: "72"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

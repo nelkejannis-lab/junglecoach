@@ -281,6 +281,7 @@
   .toast { position:fixed; left:50%; bottom:calc(var(--safe-b) + 90px); transform:translateX(-50%); background:#2c2c2e; color:#fff; padding:10px 16px; border-radius:14px; font-size:14px; z-index:60; }
   .focus { padding:12px 14px; border-radius:16px; background:linear-gradient(160deg,rgba(45,212,191,.10),rgba(129,140,248,.05)); border:1px solid rgba(45,212,191,.22); margin-bottom:10px; }
   .focus .k { font-size:10.5px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; color:var(--acc); } .focus b { display:block; font-size:16px; margin:2px 0 4px; }
+  .rqs { display:flex; flex-wrap:wrap; gap:6px 14px; } .rq { display:inline-flex; align-items:baseline; gap:6px; } .rq small { font-size:10px; font-weight:800; letter-spacing:.4px; color:#6b7590; text-transform:uppercase; }
 </style>
 <script src="/m/coaching-score.js"></script><script src="/m/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -421,6 +422,12 @@ const iImg = i => i ? `<img src="${DD()}/img/item/${i}.png" decoding="async" one
 const splash = c => `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${encodeURIComponent(c)}_0.jpg`;
 const rankTxt = r => r ? `<span class="tierc ${r.tier}">${r.tier[0] + r.tier.slice(1).toLowerCase()} ${["MASTER", "GRANDMASTER", "CHALLENGER"].includes(r.tier) ? "" : r.rank}</span> · ${r.leaguePoints} LP` : '<span class="muted">Unranked</span>';
 const solo = l => (l || []).find(e => e.queueType === "RANKED_SOLO_5x5") || (l || []).find(e => e.queueType === "RANKED_FLEX_SR");
+// both ranked queues side by side (profile, friends, player sheet)
+function bothRanks(l) {
+  const q = (t, lab) => { const r = (l || []).find(e => e.queueType === t);
+    return `<span class="rq"><small>${lab}</small>${r ? rankTxt(r) + ` <span class="muted">· ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}%</span>` : '<span class="muted">Unranked</span>'}</span>`; };
+  return `<span class="rqs">${q("RANKED_SOLO_5x5", "Solo/Duo")}${q("RANKED_FLEX_SR", "Flex")}</span>`;
+}
 // ---- persistent cache: finished matches never change -> IndexedDB; everything else -> small snapshot in localStorage
 const MATCH = {}, MP = {};
 let _db;
@@ -1232,7 +1239,7 @@ function playerSheet() {
   const P = S.player, r = solo(P.league), name = P.rid.split("#")[0] || "Spieler", isF = (S.friends || []).some(f => f.toLowerCase() === P.rid.toLowerCase());
   return `<div class="sheet" style="z-index:45" onclick="if(event.target===this){S.player=null;render()}"><div class="in"><button class="xbtn" onclick="S.player=null;render()" aria-label="Schließen">✕</button><div class="grip"></div>
     <h2 style="margin:4px 0 2px">${esc(name)} <span class="muted" style="font-size:15px;font-weight:600">#${esc(P.rid.split("#")[1] || "")}</span> ${roleChip(gamesRole(P.games))}</h2>
-    <p style="margin:0 0 12px">${P.league ? rankTxt(r) : '<span class="muted">Rang lädt …</span>'}${r ? ` · <span class="muted">${r.wins}S ${r.losses}N · ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}% WR</span>` : ""}</p>
+    <p style="margin:0 0 12px">${P.league ? bothRanks(P.league) : '<span class="muted">Rang lädt …</span>'}</p>
     <div class="teamh" style="margin-bottom:4px"><b>Letzte 3 Spiele</b></div>
     ${P.games ? P.games.map(g => gameRow(g, `S.player=null;openMatch('${g.m.metadata.matchId}','${g.p.puuid}')`)).join("") || '<p class="muted small">Keine Spiele gefunden.</p>' : '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'}
     ${P.err ? `<p class="red small">${esc(P.err)}</p>` : ""}
@@ -1329,7 +1336,7 @@ function vHome() {
   const pr = S.prof || {};
   let h = `<div class="hero"><div class="art" style="background-image:url('${pr.banner ? splash(pr.banner) : main ? splash(main) : ""}')"></div><div class="in">
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${avatar(pr.avatar, "hav", main)}<span class="tag">${c && c.player_type ? "✦ " + esc(c.player_type.name) : "Dein Profil"}</span></div>
-    <h2>${esc(pr.name || (S.me.riot_id || S.me.name || "").split("#")[0])} ${roleChip(pr.role)}</h2>${pr.bio ? `<div class="small" style="color:#c9d2e6;margin-bottom:4px">${esc(pr.bio)}</div>` : ""}<div>${S.league ? rankTxt(r) + (r ? ` · ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}% WR` : "") : '<span class="muted">Lade Rang …</span>'}</div>
+    <h2>${esc(pr.name || (S.me.riot_id || S.me.name || "").split("#")[0])} ${roleChip(pr.role)}</h2>${pr.bio ? `<div class="small" style="color:#c9d2e6;margin-bottom:4px">${esc(pr.bio)}</div>` : ""}<div>${S.league ? bothRanks(S.league) : '<span class="muted">Lade Rang …</span>'}</div>
     <div style="margin-top:12px"><span class="small">Moosi-Score · letzte 10 Matches</span><br><strong style="font-size:28px">${matchScore == null ? "–" : matchScore.toFixed(1) + " / 10"}</strong></div></div></div>`;
   h += recapCard();
   const tdone = task && !!LS.get(taskKey(task.title));
@@ -1480,7 +1487,7 @@ function vFriend(rid) {
     <div class="hero"><div class="art" style="background-image:url('${pub.banner ? splash(pub.banner) : A && A.champs[0] ? splash(A.champs[0].c) : ""}')"></div><div class="in">
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${avatar(pub.avatar, "hav", A && A.champs[0] ? A.champs[0].c : null)}<span class="tag">${lv || "Freund"}</span></div>
       <h2>${esc(name)} ${roleChip(pub.role || gamesRole(d.games))}</h2>${pub.bio ? `<div class="small" style="color:#c9d2e6;margin-bottom:4px">${esc(pub.bio)}</div>` : ""}
-      ${(pub.favs || []).length ? `<div style="display:flex;gap:5px;margin:4px 0">${pub.favs.map(c => cImg(c, "fav")).join("")}</div>` : ""}<div>${d.league ? rankTxt(r) + (r ? ` · ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}% Saison` : "") : "…"}</div>
+      ${(pub.favs || []).length ? `<div style="display:flex;gap:5px;margin:4px 0">${pub.favs.map(c => cImg(c, "fav")).join("")}</div>` : ""}<div>${d.league ? bothRanks(d.league) : "…"}</div>
       ${A ? `<div class="dots" style="margin-top:8px">${A.form.slice().reverse().map(w => `<i class="${w ? "w" : ""}"></i>`).join("")}</div>` : ""}</div></div>
     ${paCard(playerAnalysis(paRows(d.games)), "Analyse von " + name,(d.league||[]).find(x=>x.queueType==="RANKED_SOLO_5x5")?.tier || null)}
     ${A && M ? `<div class="card"><h3>Du vs ${esc(name)} <span class="muted small" style="font-weight:500">· je 10 Games</span></h3>
@@ -1817,7 +1824,7 @@ function renderRail() {
   const live = fl.filter(rid => liveTxt(rid)).length;
   fl.forEach(rid => queueFriend(rid));
   el.innerHTML = `<div class="card meh"><span class="avw" style="width:46px;height:46px">${avatar(pr.avatar, "", main)}</span><div style="min-width:0"><b style="font-size:16px">${esc(pr.name || (S.me.riot_id || "").split("#")[0] || S.me.name)}</b>
-      <div class="muted small">${pr.role && ROLE_DE[pr.role] ? ROLE_DE[pr.role] : "–"}${main ? " · Main " + esc(main) : ""}</div><div class="small" style="margin-top:2px">${r ? rankTxt(r) : '<span class="muted">Unranked</span>'}</div></div></div>
+      <div class="muted small">${pr.role && ROLE_DE[pr.role] ? ROLE_DE[pr.role] : "–"}${main ? " · Main " + esc(main) : ""}</div><div class="small" style="margin-top:2px">${bothRanks(S.league)}</div></div></div>
     <div class="card task">${moosi(c && c.score >= 60 ? "proud" : "happy", 72)}<div><div class="k">${task ? "Deine Aufgabe" : "Moosi"}</div>
       <div class="small" style="margin-top:4px;line-height:1.4">${task ? esc(task.title + ": " + task.drill) : c ? esc(c.player_type ? c.player_type.text : "") : "Öffne die PC-App einmal – dann steht hier deine Coaching-Aufgabe."}</div></div></div>
     <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b>Freunde</b><span class="muted small">${live ? live + " im Spiel · " : ""}${fl.length}</span></div>

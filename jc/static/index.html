@@ -767,7 +767,9 @@ function pageMetrics() {
     case "coach": return [m("Moosi-Score", sc), m("Trend · letzte 5", A && A.trend != null ? (A.trend >= 0 ? "+" : "") + A.trend.toFixed(1) : null, A && A.trend != null ? (A.trend >= 0 ? "green" : "red") : ""),
       m("Trainingsfokus", A && A.weaknesses[0] ? A.weaknesses[0].label : null)];
     case "analyse": return [m("Geprüfte Games", reviewData ? anAll(reviewData).length : 0), wr, m("Moosi-Score · Ranked", sc)];
-    case "profile": case "ranked": return [m("Rang", rank), m("LP", solo && solo.lp != null ? solo.lp : null), wr];
+    case "profile": case "ranked": { const fx = own && own.ranks && own.ranks.flex;
+      const fxt = fx ? rankPlain(fx) : (own ? "Unranked" : null);
+      return [m("Solo/Duo", rank), m("Flex", fxt), wr]; }
     case "friends": return [m("Online", fl.filter(f => ["online", "ingame"].includes(st(f))).length, "green"), m("Im Spiel", fl.filter(f => st(f) === "ingame").length), m("Freunde", fl.length)];
     case "select": { const pool = (cfgData || {}).champion_pool || [], br = {auto: "mein Rang", all: "alle Elos", low: "Iron–Silver", mid: "Gold–Platin", high: "Emerald–Diamond", apex: "Master+"};
       return [m("Main", pool[0]), m("Ausweich-Picks", pool.slice(1, 3).join(", ")), m("Statistik aus", br[(cfgData || {}).meta_bracket || "auto"] || "mein Rang")]; }
