@@ -65,8 +65,10 @@ test("presence distinguishes unknown, fresh client data and Moosi online", () =>
 });
 test("update banner hidden without newer release", () => {
   const c = {esc: String}; vm.createContext(c);
-  vm.runInContext('let updateInfo = null, updateBusy = false, updateMessage = "";' + between(html, "function updateCard(", "let refreshBusy"), c);
+  vm.runInContext('let updateInfo = null, updateBusy = false, updateMessage = "", upd = null, LANG = "de";' + between(html, "function updateCard(", "let refreshBusy"), c);
   assert.equal(c.updateCard(), "");
   vm.runInContext('updateInfo = {available:true,latest:"1.16.0"}', c);
-  assert.match(c.updateCard(), /Update herunterladen/);
+  assert.match(c.updateCard(), /Jetzt aktualisieren/);
+  vm.runInContext('upd = {phase:"download", pct:42}', c);
+  assert.match(c.updateCard(), /42 %/);
 });
