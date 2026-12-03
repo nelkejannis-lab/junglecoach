@@ -216,7 +216,8 @@ def analyze(gd, data, timers=None, preset_lookup=None):
                                "lane": "", "ours": None, "name": n})
     sc = me.get("scores", {})
     return {"game_time": _fmt(t), "me": gd.champ_name(my_champ) if my_champ else "?",
-            "deaths": sc.get("deaths", 0), "dead": bool(me.get("isDead")), "structures": structures,
+            "my_champ_id": my_champ["id"] if my_champ else None, "my_kda": f"{sc.get('kills', 0)}/{sc.get('deaths', 0)}/{sc.get('assists', 0)}",
+            "my_cs": sc.get("creepScore", 0), "deaths": sc.get("deaths", 0), "dead": bool(me.get("isDead")), "structures": structures,
             "cs_per_min": cs_min, "cs_hint": "Farm ok" if cs_min >= 6 or t < 180 else "Unter 6 CS/min → mehr Camps zwischen Ganks",
             "enemy": {"profile": prof, "fed": fed, "armor_stackers": armor_st, "mr_stackers": mr_st},
             "build": build, "sim": sim_res, "enemy_jungler": jungle, "objectives": objectives,

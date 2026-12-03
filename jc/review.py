@@ -211,7 +211,7 @@ def _board(match, puuid):
         players = []
         for p in P:
             v = sc.get(p.get("puuid"), {})
-            players.append({"team": p.get("teamId"), "me": p.get("puuid") == puuid, "champ": p.get("championName"),
+            players.append({"team": p.get("teamId"), "me": p.get("puuid") == puuid, "champ": p.get("championName"), "puuid": p.get("puuid"),
                             "name": p.get("riotIdGameName") or p.get("summonerName") or "", "role": p.get("teamPosition"),
                             "k": p.get("kills", 0), "d": p.get("deaths", 0), "a": p.get("assists", 0),
                             "cs": p.get("totalMinionsKilled", 0) + p.get("neutralMinionsKilled", 0),

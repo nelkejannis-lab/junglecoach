@@ -363,7 +363,7 @@
 .nxi{display:flex;gap:16px;align-items:center}.nxi img{border-radius:12px}
 .bteams{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .bth{font-weight:800;font-size:13px;margin-bottom:6px}.btab{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:auto}.btab th{font-weight:600;color:var(--muted);text-align:left;padding:4px 6px}
-.btab td{padding:5px 6px;border-top:1px solid var(--sep);white-space:nowrap}.btab .bn{max-width:110px;overflow:hidden;text-overflow:ellipsis}.btab tr.bme td{background:rgba(94,234,212,.08)}
+.btab td{padding:5px 6px;border-top:1px solid var(--sep);white-space:nowrap}.btab .bn{max-width:150px;overflow:hidden;text-overflow:ellipsis}.btab tr.bme td{background:rgba(94,234,212,.08)}
 .bdg{font-size:10px;font-weight:900;padding:1px 6px;border-radius:6px;margin-left:4px}.bdg.mvp{background:#f5c542;color:#2a1f00}.bdg.ace{background:#a78bfa;color:#1b1033}
 .bcmps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;margin-top:16px}.bcmp{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:12px}
 .bcmp small{grid-column:1/-1;text-align:center;color:var(--muted)}.bbar{height:6px;border-radius:4px;background:rgba(248,113,113,.55);overflow:hidden}.bbar i{display:block;height:100%;background:var(--accent,#5eead4)}
@@ -375,6 +375,22 @@
 .aswitch{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.aswitch .chip{cursor:pointer}.aswitch .chip.on{border-color:rgba(94,234,212,.6);background:rgba(94,234,212,.12);color:#fff}
 .rauto{display:flex;gap:12px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--sep)}
 .qchip{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:rgba(94,234,212,.14);color:#5eead4;vertical-align:middle}.qchip.norm{background:rgba(148,163,184,.16);color:#cbd5e1}
+.rk{display:inline-block;min-width:24px;text-align:center;font-size:10.5px;font-weight:900;padding:2px 5px;border-radius:6px;color:var(--rc);background:color-mix(in srgb,var(--rc) 16%,transparent);border:1px solid color-mix(in srgb,var(--rc) 40%,transparent);vertical-align:middle;letter-spacing:.2px}
+.rk-un{--rc:#64748b}.rk-load{--rc:#475569;animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.4}}
+.pgm{position:fixed;inset:0;background:rgba(2,6,14,.62);backdrop-filter:blur(8px);z-index:70;display:flex;align-items:center;justify-content:center;padding:24px}
+.pg-card{max-width:640px;width:100%;padding:0;overflow:hidden;animation:modalIn .5s cubic-bezier(.2,1,.3,1)}
+.pg-head{position:relative;display:flex;align-items:center;gap:18px;padding:26px 26px 22px;overflow:hidden;border-bottom:1px solid var(--sep)}
+.pg-head.w{box-shadow:inset 0 -3px 0 #34d399}.pg-head.l{box-shadow:inset 0 -3px 0 #f87171}
+.pg-art{position:absolute;inset:0;background-size:cover;background-position:center 20%;opacity:.28;mask-image:linear-gradient(90deg,#000 10%,transparent 85%);-webkit-mask-image:linear-gradient(90deg,#000 10%,transparent 85%)}
+.pg-in{position:relative;flex:1;min-width:0}.pg-k{font-size:11px;font-weight:900;letter-spacing:1.4px;color:var(--muted)}.pg-k span{color:#94a3b8;letter-spacing:.2px;font-weight:700}
+.pg-t{font-size:34px;font-weight:900;line-height:1.1;margin:4px 0}.pg-head.w .pg-t{color:#34d399}.pg-head.l .pg-t{color:#f87171}.pg-s{font-size:14px;color:#e2e8f0}
+.pg-score{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:104px;height:104px;border-radius:50%;border:3px solid var(--c,#5eead4);background:rgba(0,0,0,.35);flex:none;animation:pop .6s cubic-bezier(.2,1.6,.4,1) .2s both}
+.pg-score b{font-size:34px;line-height:1;color:var(--c)}.pg-score span{font-size:10px;color:var(--muted);margin-top:4px}.pg-score i{position:absolute;bottom:-8px;font-style:normal}
+.pg-wait{--c:#475569}.spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#5eead4;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@keyframes pop{from{transform:scale(.4);opacity:0}}
+.pg-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:20px 26px 6px}.pg-h{font-size:11px;font-weight:900;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.pg-i{font-size:13.5px;padding:6px 0;border-top:1px solid var(--sep);display:flex;gap:8px;align-items:flex-start}.pg-death{margin:10px 26px 0;padding:10px 14px;border-radius:12px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);font-size:13px}
+.pg-next{padding:16px 26px 0}.pg-skel{padding:0 26px}.pg-skel .skel{height:56px;margin-top:10px}.pg-act{display:flex;gap:10px;padding:20px 26px 24px}.pg-act .btn{flex:1}
+@media(max-width:560px){.pg-cols{grid-template-columns:1fr}}
 </style>
 <script src="/coaching-score.js"></script><script src="/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -1090,10 +1106,34 @@ async function openMatch(id) {
   if (request !== openCoachingRequest) return;
   matchData = data;
   matchLoading = false; render();
+  if (!data.error) loadRanks((data.teams || []).flatMap(t => t.players.map(p => p.puuid)), platOf(id));
   if (data.error || !q.get("puuid")) return;
   try { data.coaching = await coachingMatch(id,q.get("puuid")); } catch { data.coaching = false; }
   if (request === openCoachingRequest) render();
 }
+// ---- rank chips (G4, E2, M 230) for scoreboards and match history – current Solo/Duo rank, else Flex
+const RANKS = {}, rankReq = new Set();
+const TIER_S = {IRON: ["I", "#8b7d77"], BRONZE: ["B", "#b07a52"], SILVER: ["S", "#a9b4c2"], GOLD: ["G", "#e7b84b"], PLATINUM: ["P", "#3fc1b0"],
+  EMERALD: ["E", "#2ecc71"], DIAMOND: ["D", "#6aa8ff"], MASTER: ["M", "#c06bff"], GRANDMASTER: ["GM", "#ff5f5f"], CHALLENGER: ["C", "#f6d365"]};
+const ROMAN = {I: 1, II: 2, III: 3, IV: 4};
+function rkChip(pu) {
+  const r = RANKS[pu];
+  if (r === undefined) return `<span class="rk rk-load">··</span>`;
+  if (!r || r.tier === "UNRANKED") return `<span class="rk rk-un" title="${LANG === "en" ? "Unranked" : "Ohne Rang"}">–</span>`;
+  const [t, c] = TIER_S[r.tier] || ["?", "#999"], apex = ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(r.tier);
+  const txt = apex ? `${t} ${r.lp}` : `${t}${ROMAN[r.div] || ""}`;
+  return `<span class="rk" style="--rc:${c}" title="${esc(cap(r.tier))} ${apex ? "" : r.div + " "}· ${r.lp} LP${r.flex ? " (Flex)" : ""}">${txt}</span>`;
+}
+async function loadRanks(puuids, plat) {
+  const need = puuids.filter(p => p && RANKS[p] === undefined && !rankReq.has(p));
+  if (!need.length) return;
+  need.forEach(p => rankReq.add(p));
+  try { Object.assign(RANKS, await getJson(`/api/ranks?ids=${need.join(",")}&plat=${encodeURIComponent(plat || "")}`)); }
+  catch (e) { need.forEach(p => RANKS[p] = null); }
+  need.forEach(p => { rankReq.delete(p); if (RANKS[p] === undefined) RANKS[p] = null; });
+  render();
+}
+const platOf = id => String(id || "").split("_")[0].toLowerCase();
 function closeMatch() { openCoachingRequest++; matchData = null; matchLoading = false; render(); }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && (matchData || matchLoading)) closeMatch(); });
 const spellImg = s => s ? img(`${DD()}/img/spell/${s}.png`, 18) : "";
@@ -1114,7 +1154,7 @@ function matchModal() {
         <td style="padding:6px 4px;white-space:nowrap"><div style="display:flex;gap:6px;align-items:center">${champImg(r.champion, 32)}
           <div style="display:flex;flex-direction:column;gap:1px">${spellImg(r.spells[0])}${spellImg(r.spells[1])}</div>
           <div style="display:flex;flex-direction:column;gap:1px">${runeImg(r.keystone_icon, 18)}${runeImg(r.sub_icon, 14)}</div>
-          <div><b style="cursor:pointer" title="Profil öffnen" onclick='closeMatch();friendProfile(${JSON.stringify(r.name + "#" + r.tag)})'>${esc(r.name)}</b>${r.badge ? ` <span class="badge gem">${r.badge}</span>` : ""}<div class="muted" style="font-size:11px">${esc(r.role || "–")} · ${esc(r.champion_name)} · Lvl ${r.level}</div></div></div></td>
+          <div>${rkChip(r.puuid)} <b style="cursor:pointer" title="Profil öffnen" onclick='closeMatch();friendProfile(${JSON.stringify(r.name + "#" + r.tag)})'>${esc(r.name)}</b>${r.badge ? ` <span class="badge gem">${r.badge}</span>` : ""}<div class="muted" style="font-size:11px">${esc(r.role || "–")} · ${esc(r.champion_name)} · Lvl ${r.level}</div></div></div></td>
         <td style="white-space:nowrap"><b style="font-size:15px;color:${r.score >= 7 ? "var(--green)" : r.score < 4.5 ? "var(--red)" : "inherit"}">${r.score != null ? r.score.toFixed(1) : "–"}</b><div class="muted" style="font-size:11px">#${r.rank || "–"} von 10</div></td>
         <td style="white-space:nowrap"><b>${r.kills}/<span class="red">${r.deaths}</span>/${r.assists}</b><div class="muted" style="font-size:11px">${r.kda} KDA</div></td>
         <td style="min-width:90px">${(r.damage / 1000).toFixed(1)}k<div class="meter" style="height:4px;margin-top:3px"><i style="width:${r.damage_pct}%;background:var(--red)"></i></div></td>
@@ -1546,8 +1586,9 @@ function boardCard(g) {
   const en = LANG === "en", T = B.teams || [], mine = T.find(t => t.mine) || T[0], opp = T.find(t => !t.mine) || T[1];
   const sc = v => v == null ? "–" : v.toFixed(1), col = v => v == null ? "" : v >= 7 ? "green" : v < 4.5 ? "red" : "";
   const fmtK = n => n >= 1000 ? (n / 1000).toFixed(1) + "k" : n;
-  const row = p => `<tr class="${p.me ? "bme" : ""}"><td>${cImg(p.champ, 26, 7)}</td><td class="bn">${esc(p.name || p.champ)}${p.badge ? ` <span class="bdg ${p.badge === "MVP" ? "mvp" : "ace"}">${p.badge}</span>` : ""}</td>
-    <td><b class="${col(p.score)}">${sc(p.score)}</b></td><td>${p.k}/${p.d}/${p.a}</td><td>${p.cs}</td><td>${fmtK(p.dmg)}</td><td>${fmtK(p.gold)}</td><td>${p.vis}</td></tr>`;
+  if (B.players.some(p => p.puuid && RANKS[p.puuid] === undefined)) setTimeout(() => loadRanks(B.players.map(p => p.puuid), platOf(g.match_id)), 0);
+  const row = p => `<tr class="${p.me ? "bme" : ""}"><td>${cImg(p.champ, 26, 7)}</td><td class="bn">${p.puuid ? rkChip(p.puuid) + " " : ""}${esc(p.name || p.champ)}</td>
+    <td style="white-space:nowrap"><b class="${col(p.score)}">${sc(p.score)}</b>${p.badge ? ` <span class="bdg ${p.badge === "MVP" ? "mvp" : "ace"}">${p.badge}</span>` : ""}</td><td>${p.k}/${p.d}/${p.a}</td><td>${p.cs}</td><td>${fmtK(p.dmg)}</td><td>${fmtK(p.gold)}</td><td>${p.vis}</td></tr>`;
   const head = `<tr><th></th><th>${en ? "Player" : "Spieler"}</th><th>Score</th><th>KDA</th><th>CS</th><th>${en ? "Dmg" : "Schaden"}</th><th>Gold</th><th>${en ? "Vision" : "Sicht"}</th></tr>`;
   const side = t => B.players.filter(p => p.team === t.team).sort((a, b) => ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"].indexOf(a.role) - ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"].indexOf(b.role));
   const OBJ = [["tower", en ? "Towers" : "Türme"], ["dragon", en ? "Dragons" : "Drachen"], ["horde", "Grubs"], ["riftHerald", "Herald"], ["baron", "Baron"]];
@@ -2378,7 +2419,8 @@ function renderSettings() {
   const save = `<div class="card wide" style="display:flex;justify-content:flex-end;gap:12px;align-items:center"><span class="small muted">${esc(msg.cfg || "")}</span><button class="btn" onclick="saveCfg()">Sichern</button></div>`;
   return page("Einstellungen", "Nach Bereich sortiert. In-Game speichert sofort, Launcher und Champ Select mit „Sichern“.",
     `<div class="card wide stabs-card"><div class="seg stabs">${tabs.map(([id, l]) => `<button class="${setTab === id ? "on" : ""}" onclick="setTab='${id}';render()">${l}</button>`).join("")}</div></div>` +
-    pane("ingame", overlayCard() + recCard() + card("Kurzbefehle", "", `<ul class="clean small">
+    pane("ingame", card("Nach dem Game", "", `<div class="switch"><span>Game-Zusammenfassung anzeigen<div class="small muted">Sobald ein Game endet: Sieg/Niederlage, Moosi-Score, LP, Top 3 und was du nächstes Game besser machst. Speichert sofort.</div></span>
+      <input type="checkbox" ${c.postgame_popup !== false ? "checked" : ""} onchange="setAuto('postgame_popup', this.checked)"></div>`, true) + overlayCard() + recCard() + card("Kurzbefehle", "", `<ul class="clean small">
       <li><b>Ctrl+Shift+J</b> Overlay ein/aus</li><li><b>Ctrl+Shift+K</b> Overlay verschieben</li><li><b>Tab halten</b> Item-Auswahl und Notizzettel</li>
       <li>League auf <b>Randlos</b> stellen, damit das Overlay sichtbar ist.</li>
       <li>Aufnahmen: nur die letzten 3 Games werden behalten.</li></ul>`)) +
@@ -2500,6 +2542,42 @@ function motionIn(root) {
   let i = 0; root.querySelectorAll(".stat, .row, tr, .lb, .fcard").forEach(el => el.style.setProperty("--i", Math.min(i++, 18)));
   root.querySelectorAll(".stat b, .ring b, .big").forEach(el => { if (!el.children.length) countUp(el); });
 }
+// ---- post-game summary: pops up when a game ends; fills in score, coaching, deaths, LP when the analysis is ready
+let pgSeen = null, pgPoll = 0, pgLP = null;
+try { pgSeen = localStorage.getItem("moosi_pg_seen"); } catch (e) {}
+function pgClose(go_) { const pg = state.postgame; pgSeen = pg && pg.key; try { localStorage.setItem("moosi_pg_seen", pgSeen); } catch (e) {} if (go_) { const all = reviewData ? anAll(reviewData) : []; const i = all.findIndex(g => g.match_id === pg.match_id); if (i >= 0) { selGame = i; anPage = Math.floor(i / 10); } go("analyse"); } else render(); }
+function postgameModal() {
+  const pg = state.postgame;
+  if (!pg || pg.key === pgSeen || Date.now() / 1000 - pg.at > 3 * 3600 || (cfgData && cfgData.postgame_popup === false)) return "";
+  const en = LANG === "en", g = reviewData ? anAll(reviewData).find(x => x.match_id === pg.match_id) : null;
+  if (!g && Date.now() - pgPoll > 20000) { pgPoll = Date.now(); loadReviewData(); }
+  if (pgLP === null || (pgLP && pgLP.key !== pg.key)) { pgLP = {key: pg.key, v: undefined}; getJson("/api/ranked").then(r => { const last = ((r || {}).summary || {}).recent && r.summary.recent[0]; pgLP.v = last && last.ts >= pg.at - 120 ? last.lp : null; render(); }).catch(() => {}); }
+  const me = g && g.board ? g.board.players.find(p => p.me) : null;
+  const sc = me && me.score != null ? me.score : (g && g.deep ? g.deep.categories.reduce((t, c) => t + c.score, 0) / g.deep.categories.length / 10 : null);
+  const L = g ? ((g.deep && g.deep.learnings) || g.learnings) : null, T = (x, k) => (en && x[k + "_en"]) || x[k];
+  const worst = g && (g.deaths || []).filter(d => d.wp != null).sort((a, b) => a.wp - b.wp)[0];
+  const ranked = [420, 440].includes(pg.queue), qn = {420: "Solo/Duo", 440: "Flex", 400: "Draft", 430: "Blind", 480: "Swift", 490: "Quickplay"}[pg.queue] || "";
+  const win = g ? g.win : null;
+  const head = `<div class="pg-head ${win === true ? "w" : win === false ? "l" : ""}">
+      <div class="pg-art" style="background-image:url('${splash(pg.champ_id || (g && g.champion) || pg.champion)}')"></div>
+      <div class="pg-in"><div class="pg-k">${en ? "GAME OVER" : "GAME VORBEI"}${qn ? " · " + qn : ""}${!ranked && qn ? ` · <span>${en ? "not rated" : "zählt nicht in die Wertung"}</span>` : ""}</div>
+        <div class="pg-t">${win === true ? (en ? "Victory" : "Sieg") : win === false ? (en ? "Defeat" : "Niederlage") : esc(pg.champion)}</div>
+        <div class="pg-s">${esc(pg.champion)} · ${esc(pg.kda || "")} · ${pg.cs != null ? pg.cs + " CS · " : ""}${esc(pg.game_time || "")}${pgLP && pgLP.v != null ? ` · <b class="${pgLP.v >= 0 ? "green" : "red"}">${pgLP.v >= 0 ? "+" : ""}${pgLP.v} LP</b>` : ""}</div></div>
+      ${sc != null ? `<div class="pg-score" style="--c:${paCol(sc)}"><b>${Math.max(1, sc).toFixed(1)}</b><span>${en ? "Moosi score" : "Moosi-Score"}</span>${me && me.badge ? `<i class="bdg ${me.badge === "MVP" ? "mvp" : "ace"}">${me.badge}</i>` : ""}</div>` : `<div class="pg-score pg-wait"><div class="spin"></div><span>${en ? "Analysing…" : "Analyse läuft…"}</span></div>`}</div>`;
+  let body;
+  if (!g) body = `<p class="muted" style="margin:18px 26px 4px">${en ? "Riot needs 1–3 minutes until the game is available. Score, top 3 and lessons appear here automatically." : "Riot braucht 1–3 Minuten, bis das Game abrufbar ist. Score, Top 3 und Learnings erscheinen hier automatisch."}</p>
+      <div class="pg-skel"><div class="skel"></div><div class="skel"></div></div>`;
+  else {
+    const good = (L && L.good || []).slice(0, 3), bad = (L && L.bad || []).slice(0, 3), les = (L && L.lessons || []).filter(l => l.kind !== "keep").slice(0, 2);
+    body = `<div class="pg-cols"><div><div class="pg-h green">${en ? "Went well" : "Lief gut"}</div>${good.map(x => `<div class="pg-i">✓ ${esc(T(x, "title"))}</div>`).join("") || '<div class="pg-i muted">–</div>'}</div>
+        <div><div class="pg-h red">${en ? "Cost you" : "Hat dich gekostet"}</div>${bad.map(x => `<div class="pg-i">✕ ${esc(T(x, "title"))}</div>`).join("") || '<div class="pg-i muted">–</div>'}</div></div>
+      ${worst && worst.wp <= -3 ? `<div class="pg-death">💀 ${en ? "Most expensive death" : "Teuerster Tod"} ${Math.floor(worst.t / 60)}:${String(worst.t % 60).padStart(2, "0")} · <b class="red">${worst.wp.toFixed(1)} %</b> ${en ? "win chance" : "Siegchance"} · ${esc(en ? worst.zone_en : worst.zone_de)}</div>` : ""}
+      ${les.length ? `<div class="pg-next"><div class="pg-h">${en ? "Next game" : "Nächstes Game"}</div>${les.map((l, i) => `<div class="pg-i"><span class="lrn-n">${i + 1}</span> ${esc(T(l, "text"))}</div>`).join("")}</div>` : ""}`;
+  }
+  return `<div class="mmodal pgm" onclick="if(event.target===this)pgClose()"><div class="card pg-card">
+    ${head}${body}
+    <div class="pg-act"><button class="btn" onclick="pgClose(true)" ${g ? "" : "disabled"}>${en ? "Full analysis" : "Ganze Analyse"}${g && g.clips ? " + Clips" : ""}</button><button class="btn sec" onclick="pgClose()">${en ? "Close" : "Schließen"}</button></div></div></div>`;
+}
 function render() {
   const ph = state.phase || "…";
   const label = {InGame: "Im Spiel", ChampSelect: "Champ Select", Lobby: "Lobby", None: "Client bereit", Matchmaking: "Suche läuft", ReadyCheck: "Match gefunden", EndOfGame: "Spielende"}[ph] || ph;
@@ -2510,7 +2588,7 @@ function render() {
   $("#tright").innerHTML = tr(topRight()); renderRail();
   const R = {friends: renderFriends, coach: renderCoach, profile: renderProfile, ranked: renderRanked, select: renderSelect, live: renderLive, analyse: renderAnalyse, meta: renderMeta, settings: renderSettings};
   const gate = needsOnboarding();
-  const html = (view !== "settings" ? updateCard() : "") + (gate ? renderOnboarding() : R[view]());
+  const html = (view !== "settings" ? updateCard() : "") + (gate ? renderOnboarding() : R[view]()) + (gate ? "" : postgameModal());
   const vkey = gate ? "onboarding" : view;
   const main = $("#main");
   const tmp = document.createElement("div"); tmp.innerHTML = html; translateTree(tmp);

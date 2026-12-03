@@ -93,6 +93,7 @@ class UiSmokeTests(unittest.TestCase):
         app.run_review = lambda cfg: None           # no Riot calls from a test
         app.check_account = lambda cfg, rid, plat: {"ok": True, "rid": rid, "plat": plat, "puuid": "p-" + rid}
         app.account_rank = lambda cfg, a: {"tier": "GOLD", "div": "II", "lp": 54, "wins": 10, "losses": 8}
+        app.ranks_of = lambda cfg, ids, plat=None: {p: {"tier": ["GOLD", "EMERALD", "MASTER"][i % 3], "div": "IV", "lp": 230} for i, p in enumerate(ids)}
         app.STATE.update({"phase": "None", "review": _review()})
         cfg = {"meta_bracket": "all", "riot_id": "Gercool#EUW", "server_url": "", "main_role": "JUNGLE", "champion_pool": ["Graves", "Viego", "Lee Sin"]}
         s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
@@ -220,6 +221,31 @@ class UiSmokeTests(unittest.TestCase):
         pg.evaluate(f"putAccts(acctData.accounts.filter(a => a.rid !== 'MeinSmurf#EUW'), {orig!r})")   # restore for the other tests
         pg.wait_for_timeout(600)
         app.STATE["review"] = _review()   # the switch cleared the games – the other tests need them
+        self.assertEqual(errs, [])
+        pg.close()
+
+    def test_postgame_summary_and_rank_chips(self):
+        import time as _t
+        pg, errs = self.page("de")
+        pg.evaluate("go('analyse')")
+        pg.wait_for_timeout(1500)
+        mid = pg.evaluate("anAll(reviewData)[0].match_id")
+        pg.evaluate("anAll(reviewData)[0].board.players.forEach((p, i) => p.puuid = 'pu' + i); render()")
+        pg.wait_for_timeout(1500)
+        chips = pg.evaluate("[...document.querySelectorAll('.btab .rk')].map(x => x.textContent)")
+        self.assertIn("G4", chips)
+        self.assertIn("M 230", chips)
+        app.STATE["postgame"] = {"key": "t1", "at": _t.time(), "match_id": mid, "queue": 420, "champion": "Jinx",
+                                 "champ_id": "Jinx", "kda": "4/9/6", "cs": 212, "game_time": "31:08"}
+        pg.evaluate("localStorage.removeItem('moosi_pg_seen'); pgSeen = null; lastJson = ''; tick()")
+        pg.wait_for_timeout(1500)
+        txt = pg.inner_text(".pgm")
+        self.assertIn("Sieg", txt)
+        self.assertIn("Teuerster Tod", txt)
+        pg.evaluate("pgClose()")
+        pg.wait_for_timeout(300)
+        self.assertEqual(pg.evaluate("document.querySelectorAll('.pgm').length"), 0)
+        app.STATE.pop("postgame", None)
         self.assertEqual(errs, [])
         pg.close()
 

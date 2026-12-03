@@ -58,7 +58,7 @@ def auto_items_spells(cfg, gd, lcu, cs, done):
         except Exception as e:  # noqa: BLE001
             cs["spells_msg"] = str(e)   # the client connection of the poll loop (for manual actions like "set runes now")  # move mode requested from the app (settings button)
 REVIEW_CACHE = os.path.join(ROOT, "review_cache.json")
-EDITABLE = ["language", "role_auto", "main_role", "riot_id", "platform", "riot_api_key", "champion_pool", "auto_import_runes", "auto_item_set", "auto_spells", "runes_skip", "coach_all_accounts", "review_games", "profile_games",
+EDITABLE = ["language", "role_auto", "main_role", "riot_id", "platform", "riot_api_key", "champion_pool", "auto_import_runes", "postgame_popup", "auto_item_set", "auto_spells", "runes_skip", "coach_all_accounts", "review_games", "profile_games",
             "meta_bracket", "meta_max_matches"]
 
 
@@ -305,6 +305,30 @@ def account_platform(cfg, rid):
 
 PLATFORMS = ["euw1", "eun1", "na1", "kr", "tr1", "br1", "la1", "la2", "oc1", "ru", "jp1", "me1", "sg2", "tw2", "vn2"]
 RANK_CACHE = {}
+PRANK = {}   # puuid -> (time, short rank) for scoreboards / match history
+
+
+def ranks_of(cfg, puuids, plat=None):
+    """Current Solo/Duo rank of up to 10 players, cached 30 min (Riot has no 'rank at the time of the game')."""
+    from concurrent.futures import ThreadPoolExecutor
+    api = review.RiotAPI(riot_cred(cfg), plat or cfg.get("platform", "euw1"))
+
+    def one(pu):
+        hit = PRANK.get(pu)
+        if hit and time.time() - hit[0] < 1800:
+            return pu, hit[1]
+        try:
+            es = api.get_platform(f"/lol/league/v4/entries/by-puuid/{pu}") or []
+            e = next((x for x in es if x.get("queueType") == "RANKED_SOLO_5x5"), None) or \
+                next((x for x in es if x.get("queueType") == "RANKED_FLEX_SR"), None)
+            r = {"tier": e["tier"], "div": e.get("rank"), "lp": e.get("leaguePoints", 0),
+                 "flex": e.get("queueType") == "RANKED_FLEX_SR"} if e else {"tier": "UNRANKED"}
+        except Exception:  # noqa: BLE001
+            return pu, None
+        PRANK[pu] = (time.time(), r)
+        return pu, r
+    with ThreadPoolExecutor(5) as ex:
+        return dict(ex.map(one, [p for p in puuids if p][:10]))
 
 
 def check_account(cfg, rid, plat):
@@ -772,6 +796,25 @@ def poll_loop(gd, cfg, lcu):
                         if not before or set(res.get("ids") or []) - before:
                             return   # the new game is in
                 threading.Thread(target=_after_game, daemon=True).start()
+            if last_phase == "InProgress" and phase != "InProgress" and cfg.get("postgame_popup", True):
+                try:   # post-game summary: pops up in the app right away, the full analysis fills in later
+                    gs = lcu.get("/lol-gameflow/v1/session") or {}
+                    gdata = gs.get("gameData") or {}
+                    with LOCK:
+                        lv = dict(STATE.get("live") or {})
+                    gid = gdata.get("gameId")
+                    rid_ = ranked.ACTIVE.get("account") or cfg.get("riot_id", "")
+                    if lv.get("_standard_rift") is not False and lv.get("me"):
+                        with LOCK:
+                            STATE["postgame"] = {
+                                "key": str(gid or int(time.time())), "at": time.time(),
+                                "match_id": f"{account_platform(cfg, rid_).upper()}_{gid}" if gid else None,
+                                "queue": (gdata.get("queue") or {}).get("id"), "champion": lv.get("me"), "champ_id": lv.get("my_champ_id"),
+                                "kda": lv.get("my_kda"), "cs": lv.get("my_cs"), "game_time": lv.get("game_time"), "cs_per_min": lv.get("cs_per_min"),
+                                "role": lv.get("_role"), "mistakes": len(lv.get("mistakes") or []),
+                                "gold_diff": lv.get("gold_diff")}
+                except Exception:  # noqa: BLE001
+                    pass
             if last_phase == "InProgress" and phase != "InProgress":
                 cue_gate = CueGate()
             last_phase = phase
@@ -1306,6 +1349,10 @@ def make_handler(gd, cfg, lcu):
                 safe["riot_api_key"] = ""
                 safe["server_url"] = cfg.get("server_url", "")
                 return self._send(200, safe)
+            if self.path.startswith("/api/ranks?"):
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                ids = [x for x in (qs.get("ids", [""])[0]).split(",") if x]
+                return self._send(200, ranks_of(cfg, ids, (qs.get("plat") or [None])[0]))
             if self.path == "/api/accounts/ranks":
                 acc = get_accounts(cfg)
                 return self._send(200, {a["rid"]: account_rank(cfg, a) for a in acc})
