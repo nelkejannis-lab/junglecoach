@@ -101,6 +101,47 @@ class LCU:
     def champ_select(self):
         return self.get("/lol-champ-select/v1/session")
 
+    def set_item_set(self, champ_key, title, blocks):
+        """Puts a Moosi item set for this champion into the shop (top of the list). Only Moosi's own sets
+        (title starting with "Moosi") are replaced – your own sets stay untouched."""
+        me = self.get("/lol-summoner/v1/current-summoner") or {}
+        sid = me.get("summonerId")
+        if not sid:
+            return {"error": "Client-Konto nicht gefunden"}
+        cur = self.get(f"/lol-item-sets/v1/item-sets/{sid}/sets") or {}
+        sets = [x for x in cur.get("itemSets") or [] if not str(x.get("title", "")).startswith("Moosi")]
+        import uuid
+        new = {"title": title[:60], "type": "custom", "map": "any", "mode": "any", "priority": False, "sortrank": 0,
+               "startedFrom": "blank", "associatedChampions": [int(champ_key)], "associatedMaps": [11],
+               "preferredItemSlots": [], "uid": str(uuid.uuid4()),
+               "blocks": [{"type": t[:40], "hideIfSummonerSpell": "", "showIfSummonerSpell": "",
+                           "items": [{"id": str(i), "count": 1} for i in ids]} for t, ids in blocks if ids]}
+        body = {"accountId": cur.get("accountId") or me.get("accountId"), "itemSets": [new] + sets,
+                "timestamp": int(time.time() * 1000)}
+        r = self.request("PUT", f"/lol-item-sets/v1/item-sets/{sid}/sets", body)
+        return r if isinstance(r, dict) and r.get("error") else {"ok": True}
+
+    def set_spells(self, spell_a, spell_b):
+        """Sets your two summoner spells in champ select; keeps the side your Flash is on."""
+        sess = self.champ_select() or {}
+        cell = sess.get("localPlayerCellId")
+        me = next((m for m in sess.get("myTeam") or [] if m.get("cellId") == cell), None)
+        if not me:
+            return {"error": "Nicht im Champ Select"}
+        cur = (me.get("spell1Id"), me.get("spell2Id"))
+        want = {spell_a, spell_b}
+        if set(cur) == want:
+            return {"ok": True, "unchanged": True}
+        other = (want - {4}).pop() if 4 in want else spell_b
+        if 4 in want and cur[1] == 4:
+            s1, s2 = other, 4
+        elif 4 in want:
+            s1, s2 = 4, other
+        else:
+            s1, s2 = spell_a, spell_b
+        r = self.request("PATCH", "/lol-champ-select/v1/session/my-selection", {"spell1Id": s1, "spell2Id": s2})
+        return r if isinstance(r, dict) and r.get("error") else {"ok": True}
+
     def set_rune_page(self, name, primary, sub, perks):
         pages = self.get("/lol-perks/v1/pages") or []
         mine = [p for p in pages if p.get("name", "").startswith("JC ") and p.get("isDeletable")]

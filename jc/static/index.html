@@ -1266,7 +1266,9 @@ function renderSelect() {
        <div class="chips" style="margin:10px 0">${r.display.runes.map((x, i) => `<span class="chip"${i === 0 ? ' style="background:var(--acc);color:#fff"' : ""}>${esc(x)}</span>`).join("")}</div>
        <p class="small muted">${esc(r.why.join(" · "))}</p>
        <div class="rauto"><label class="switch" style="margin:0;flex:1"><span>Automatisch setzen</span><input type="checkbox" ${(cfgData || {}).auto_import_runes !== false ? "checked" : ""} onchange="setAuto('auto_import_runes', this.checked)"></label>
-         ${(cfgData || {}).auto_import_runes === false ? `<button class="btn sec" onclick="applyRunes()">Runen jetzt setzen</button>` : ""}</div>
+         ${(cfgData || {}).auto_import_runes === false || cs.runes_skipped ? `<button class="btn sec" onclick="applyRunes()">Runen jetzt setzen</button>` : ""}</div>
+       <label class="switch" style="margin:6px 0 0"><span class="small">Für ${esc(cs.my_champion)} nutze ich eigene Runen</span><input type="checkbox" ${cs.runes_skipped ? "checked" : ""} onchange="toggleSkip(${JSON.stringify(cs.my_champion)})"></label>
+       ${cs.items_msg || cs.spells_msg ? `<p class="small muted" style="margin:6px 0 0">${esc([cs.items_msg, cs.spells_msg].filter(Boolean).join(" · "))}</p>` : ""}
        ${msg.runes ? `<p class="small muted" style="margin:6px 0 0">${esc(msg.runes)}</p>` : ""}
        <div class="row" style="border:0"><span class="small ${cs.runes_imported ? "green" : "muted"}">${esc(cs.runes_import_msg || msg.runes || "Automatisch setzen ist in den Einstellungen aus.")}</span>
        <button class="btn sec" onclick="applyRunes()">Jetzt setzen</button></div>`);
@@ -2018,6 +2020,7 @@ function coachBody(c, who) {
   if (c.patterns.length) h += card("Was deine Siege ausmacht", `Größte Unterschiede zwischen deinen Siegen und Niederlagen · ${esc(c.patterns[0].evidence || "vorläufig")}.`,
     `<table class="tl"><tr><th>Bereich</th><th>Siege</th><th>Niederlagen</th></tr>${c.patterns.map(p => `<tr><td><b>${esc(p.label)}</b></td><td class="green">${esc(p.wins)}</td><td class="red">${esc(p.losses)}</td></tr>`).join("")}</table>`);
   if (c.strengths.length) h += card("Deine Stärken", "Darauf kannst du bauen.", c.strengths.map(x => `<div class="row"><span>💪 ${esc(x.label)}</span><b class="green">besser als ${x.percentile}%</b></div>`).join(""));
+  if (!who && (c.accounts_used || []).length > 1) h = `<div class="card wide small muted" style="padding:12px 18px">${LANG === "en" ? "Coach based on" : "Coach aus"} ${c.accounts_used.length} ${LANG === "en" ? "accounts" : "Konten"}: ${c.accounts_used.map(r => esc(r.split("#")[0])).join(", ")}</div>` + h;
   return `<div class="grid">${h}</div>`;
 }
 
@@ -2298,8 +2301,18 @@ async function refreshData() {
 }
 function refreshCard() { return '<div class="card wide"><h3>Daten aktualisieren</h3><p>Stats, Profil, Coach und Freundestatus neu laden.</p><button class="btn" onclick="refreshData()" ' + (refreshBusy ? 'disabled' : '') + '>' + (refreshBusy ? '↻ Wird aktualisiert …' : '↻ Jetzt aktualisieren') + '</button><p class="hint">' + esc(refreshMessage) + '</p></div>'; }
 // ---- own accounts (main + smurfs), synced with the iPhone app when logged in
-let acctData = null, acctMsg = "";
-async function loadAccts() { try { acctData = await getJson("/api/accounts"); } catch (e) { acctData = {accounts: []}; } render(); }
+let acctData = null, acctMsg = "", acctRanks = {}, acctBusy = false;
+async function loadAccts() {
+  try { acctData = await getJson("/api/accounts"); } catch (e) { acctData = {accounts: []}; } render();
+  try { acctRanks = await getJson("/api/accounts/ranks"); render(); } catch (e) {}
+}
+const RK_DE = {IRON: "Eisen", BRONZE: "Bronze", SILVER: "Silber", GOLD: "Gold", PLATINUM: "Platin", EMERALD: "Smaragd", DIAMOND: "Diamant", MASTER: "Meister", GRANDMASTER: "Großmeister", CHALLENGER: "Challenger"};
+function acctRank(rid) {
+  const r = acctRanks[rid]; if (!r) return "";
+  if (r.tier === "UNRANKED") return LANG === "en" ? "Unranked" : "Ungewertet";
+  const t = LANG === "en" ? r.tier.charAt(0) + r.tier.slice(1).toLowerCase() : (RK_DE[r.tier] || r.tier);
+  return `${t}${["MASTER", "GRANDMASTER", "CHALLENGER"].includes(r.tier) ? "" : " " + r.div} · ${r.lp} LP · ${r.wins}${LANG === "en" ? "W" : "S"} ${r.losses}${LANG === "en" ? "L" : "N"}`;
+}
 async function putAccts(accounts, main, note) {
   try {
     const r = await fetch("/api/accounts", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({accounts, main})});
@@ -2308,11 +2321,20 @@ async function putAccts(accounts, main, note) {
   } catch (e) { acctMsg = "Fehler: " + e.message; }
   render();
 }
-function addAcct() {
+async function addAcct() {
   const v = ($("#a_add").value || "").trim(), plat = $("#a_plat").value, list = (acctData && acctData.accounts) || [];
   if (!/^[^#]{1,24}#[^#]{1,8}$/.test(v)) { acctMsg = LANG === "en" ? "Riot ID as Name#TAG" : "Riot ID im Format Name#TAG"; return render(); }
   if (list.length >= 5) { acctMsg = LANG === "en" ? "Max. 5 accounts" : "Maximal 5 Konten"; return render(); }
-  putAccts([...list, {rid: v, plat}], acctData.main || v, LANG === "en" ? "Account added" : "Konto hinzugefügt ✓");
+  acctBusy = true; acctMsg = LANG === "en" ? "Checking with Riot …" : "Prüfe bei Riot …"; render();
+  let c;
+  try { c = await (await fetch("/api/accounts/check", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({rid: v, plat})})).json(); }
+  catch (e) { c = {ok: false, error: e.message}; }
+  acctBusy = false;
+  if (!c.ok) { acctMsg = "✕ " + (c.error || "Fehler"); return render(); }
+  if (list.some(a => a.rid.toLowerCase() === c.rid.toLowerCase())) { acctMsg = LANG === "en" ? "Already in the list" : "Schon in der Liste"; return render(); }
+  await putAccts([...list, {rid: c.rid, plat: c.plat, puuid: c.puuid}], acctData.main || c.rid,
+    (LANG === "en" ? "Added " : "Hinzugefügt: ") + c.rid + (c.moved ? (LANG === "en" ? ` – plays on ${c.plat}` : ` – spielt auf ${c.plat}, Server angepasst`) : " ✓"));
+  acctRanks = {}; loadAccts();
 }
 function delAcct(rid) {
   if (!confirm((LANG === "en" ? "Remove " : "") + rid + (LANG === "en" ? " from Moosi?" : " aus Moosi entfernen?"))) return;
@@ -2326,12 +2348,15 @@ function acctsCard() {
     `<div class="accts">${list.map(a => { const on = (a.rid || "").toLowerCase() === (acctData.main || "").toLowerCase();
       return `<div class="acct ${on ? "on" : ""}" role="button" tabindex="0" onclick='${on ? "" : `putAccts(acctData.accounts, ${JSON.stringify(a.rid)})`}'>
         <span class="adot"></span><div style="flex:1;min-width:0"><b>${esc(a.rid.split("#")[0])}</b><span class="muted small"> #${esc(a.rid.split("#")[1] || "")} · ${esc(a.plat)}</span>
+        ${acctRank(a.rid) ? `<div class="small" style="margin-top:2px">${esc(acctRank(a.rid))}</div>` : ""}
         ${acctData.client && acctData.client.toLowerCase() === a.rid.toLowerCase() ? `<span class="muted small"> · ${LANG === "en" ? "logged in to client" : "im Client eingeloggt"}</span>` : ""}</div>
         ${on ? `<span class="rchip">${LANG === "en" ? "Active" : "Aktiv"}</span>` : ""}
         <button class="x" onclick='event.stopPropagation();delAcct(${JSON.stringify(a.rid)})' aria-label="Entfernen">✕</button></div>`; }).join("") || '<span class="muted small">Noch kein Konto.</span>'}</div>
      ${list.length < 5 ? `<div style="display:flex;gap:8px;margin-top:12px"><input class="f" id="a_add" placeholder="${LANG === "en" ? "Add account: Name#TAG" : "Weiteres Konto: Name#TAG"}" style="flex:1;min-width:0;margin:0" onkeydown="if(event.key==='Enter')addAcct()">
        <select class="f" id="a_plat" style="width:96px;margin:0">${regions.map(r => `<option ${r === (cfgData || {}).platform ? "selected" : ""}>${r}</option>`).join("")}</select>
-       <button class="btn sec" onclick="addAcct()">${LANG === "en" ? "Add" : "Hinzufügen"}</button></div>` : ""}
+       <button class="btn sec" onclick="addAcct()" ${acctBusy ? "disabled" : ""}>${acctBusy ? "…" : (LANG === "en" ? "Add" : "Hinzufügen")}</button></div>` : ""}
+     ${list.length > 1 ? `<label class="switch" style="margin-top:12px"><span>Coach über alle Konten<div class="small muted">Smurf-Games zählen für Coach, Fortschritt und Schwächen mit. Analyse und Profil bleiben pro Konto.</div></span>
+       <input type="checkbox" ${acctData.all !== false ? "checked" : ""} onchange="acctData.all=this.checked;coachData=null;setAuto('coach_all_accounts', this.checked)"></label>` : ""}
      <p class="small muted" style="margin:8px 0 0">${esc(acctMsg || (LANG === "en" ? "When you log into another account in the League client, Moosi follows it automatically." : "Loggst du dich im League-Client in ein anderes Konto ein, wechselt Moosi automatisch mit."))}</p>`, true);
 }
 function acctSwitch() {   // small switcher at the top of Coach / Analyse when you have more than one account
@@ -2365,13 +2390,14 @@ function renderSettings() {
       <div class="row" style="border:0"><button class="btn sec" onclick="testKey()">Key testen &amp; speichern</button></div>
       <div class="small">${(msg.test || []).map(s => `<div class="${s.ok ? "green" : "red"}">${s.ok ? "✓" : "✕"} ${esc(s.text)}</div>`).join("")}</div>
       <p class="small muted">Nur nötig, wenn du ohne Konto direkt mit eigenem Key arbeiten willst. Normale Nutzer melden sich einfach oben an.</p></details>`) +
-    "") + pane("select", card("Champions & Empfehlungen", "", `
+    "") + pane("select", card("Automatiken im Champ Select", "Alles einzeln abschaltbar – speichert sofort.", `
+      <div class="switch"><span>Runen automatisch setzen<div class="small muted">Bei jedem neuen Gegner-Pick, final wenn alle 5 drin sind. Aus = Moosi zeigt sie nur, du setzt sie per Knopf.</div></span><input type="checkbox" id="s_auto" ${c.auto_import_runes !== false ? "checked" : ""} onchange="setAuto('auto_import_runes', this.checked)"></div>
+      ${autoSwitches(c)}`, true) + card("Champions & Empfehlungen", "", `
       <label class="f">Dein Champion-Pool</label><div id="poolbox">${poolHtml()}</div>
       <label class="f">Statistiken aus welchem Elo?</label><select class="f" id="s_bracket">
         ${[["auto", "Automatisch (mein Rang)"], ["all", "Alle Elos"], ["low", "Iron–Silver"], ["mid", "Gold–Platin"], ["high", "Emerald–Diamond"], ["apex", "Master+"]].map(([v, t]) => `<option value="${v}" ${v === c.meta_bracket ? "selected" : ""}>${t}</option>`).join("")}</select>
-      <div class="switch"><span>Runen automatisch setzen<div class="small muted">Bei jedem neuen Gegner-Pick, final wenn alle 5 drin sind. Aus = Moosi zeigt sie nur, du setzt sie per Knopf. Speichert sofort.</div></span><input type="checkbox" id="s_auto" ${c.auto_import_runes !== false ? "checked" : ""} onchange="setAuto('auto_import_runes', this.checked)"></div>
       <label class="f">Games im Profil</label><input class="f" id="s_pgames" type="number" min="5" max="50" value="${c.profile_games || 20}">
-      <label class="f">Games pro Analyse</label><input class="f" id="s_games" type="number" min="5" max="50" value="${c.review_games || 20}">`) + save) +
+      <label class="f">Games pro Analyse</label><input class="f" id="s_games" type="number" min="5" max="50" value="${c.review_games || 20}">`, true) + save) +
     pane("launcher", card("Rechtliches", "", `<ul class="clean small">
       <li><a href="${serverUrl()}/datenschutz.html" target="_blank">Datenschutzerklärung</a></li>
       <li><a href="${serverUrl()}/impressum.html" target="_blank">Impressum</a></li>
@@ -2529,8 +2555,21 @@ async function loadReview() {
   if (!r.error) { reviewData = sortReview(r); selGame = 0; anPage = 0; loadRanked(); coachData = null; loadCoach(); }
   render();
 }
+function autoSwitches(c) {
+  const skip = c.runes_skip || [];
+  return `<div class="switch"><span>Item-Set in den Shop<div class="small muted">Moosis Build erscheint im Shop ganz oben als „Moosi · Champion“. Deine eigenen Sets bleiben unberührt.</div></span>
+      <input type="checkbox" ${c.auto_item_set !== false ? "checked" : ""} onchange="setAuto('auto_item_set', this.checked)"></div>
+    <div class="switch"><span>Smite + Flash automatisch (Jungle)<div class="small muted">Nur als Jungler. Flash bleibt auf der Taste, auf der du ihn hast.</div></span>
+      <input type="checkbox" ${c.auto_spells ? "checked" : ""} onchange="setAuto('auto_spells', this.checked)"></div>
+    ${skip.length ? `<div class="small" style="margin:4px 0 10px"><span class="muted">Eigene Runen (nie automatisch):</span> ${skip.map(n => `<span class="chip">${esc(n)} <a href="#" onclick="toggleSkip(${JSON.stringify(n)});return false" aria-label="entfernen">✕</a></span>`).join(" ")}</div>` : ""}`;
+}
+async function toggleSkip(champ) {
+  const cur = ((cfgData || {}).runes_skip || []).slice(), i = cur.findIndex(x => x.toLowerCase() === champ.toLowerCase());
+  if (i >= 0) cur.splice(i, 1); else cur.push(champ);
+  await setAuto("runes_skip", cur);
+}
 async function setAuto(k, v) {   // automation switches save immediately (no "Sichern" needed)
-  try { await fetch("/api/config", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({[k]: v})}); if (cfgData) cfgData[k] = v; msg.cfg = v ? "Automatik an ✓" : "Automatik aus ✓"; }
+  try { await fetch("/api/config", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({[k]: v})}); if (cfgData) cfgData[k] = v; msg.cfg = Array.isArray(v) ? "Gespeichert ✓" : v ? "Automatik an ✓" : "Automatik aus ✓"; }
   catch (e) { msg.cfg = "Fehler: " + e.message; }
   render();
 }

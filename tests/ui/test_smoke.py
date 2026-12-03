@@ -91,6 +91,8 @@ class UiSmokeTests(unittest.TestCase):
     def setUpClass(cls):
         app.save_config = lambda cfg: None          # never write config.json from a test
         app.run_review = lambda cfg: None           # no Riot calls from a test
+        app.check_account = lambda cfg, rid, plat: {"ok": True, "rid": rid, "plat": plat, "puuid": "p-" + rid}
+        app.account_rank = lambda cfg, a: {"tier": "GOLD", "div": "II", "lp": 54, "wins": 10, "losses": 8}
         app.STATE.update({"phase": "None", "review": _review()})
         cfg = {"meta_bracket": "all", "riot_id": "Gercool#EUW", "server_url": "", "main_role": "JUNGLE", "champion_pool": ["Graves", "Viego", "Lee Sin"]}
         s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
@@ -201,9 +203,10 @@ class UiSmokeTests(unittest.TestCase):
         orig = pg.evaluate("acctData && acctData.main")
         pg.fill("#a_add", "MeinSmurf#EUW")
         pg.evaluate("addAcct()")
-        pg.wait_for_timeout(800)
+        pg.wait_for_timeout(1500)
         names = pg.evaluate("[...document.querySelectorAll('.acct b')].map(b => b.textContent)")
         self.assertIn("MeinSmurf", names)
+        self.assertIn("Gold II · 54 LP", pg.inner_text(".accts"))
         pg.evaluate("putAccts(acctData.accounts, 'MeinSmurf#EUW')")
         pg.wait_for_timeout(800)
         self.assertEqual(pg.evaluate("acctData.main"), "MeinSmurf#EUW")

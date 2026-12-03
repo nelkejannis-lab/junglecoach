@@ -22,9 +22,42 @@ META = {"stats": None, "crawler": None}
 BUILD_CACHE = {}
 GPM_BENCH = {}
 OVERLAY = {"move": False, "pick": None}
-LCU_REF = {"lcu": None}   # the client connection of the poll loop (for manual actions like "set runes now")  # move mode requested from the app (settings button)
+LCU_REF = {"lcu": None}
+AUTO_DONE = {}   # what was already pushed to the client in this champ select (item set / spells)
+
+
+def auto_items_spells(cfg, gd, lcu, cs, done):
+    """Optional automations in champ select: Moosi item set in the shop, Smite + Flash for junglers."""
+    champ, cid = cs.get("my_champion"), None
+    c = gd.champ(cs.get("my_champion_id")) or gd.champ(champ)
+    if c:
+        cid = c.get("key")
+    b = cs.get("build") or {}
+    if cfg.get("auto_item_set", True) and cid and b.get("core"):
+        key = (champ, tuple(x.get("id") for x in b.get("core", [])), tuple(x.get("id") for x in b.get("situational", [])))
+        if done.get("items") != key:
+            blocks = [("Kern-Build in dieser Reihenfolge", [x["id"] for x in b["core"] if x.get("id")])]
+            if b.get("boots") and b["boots"].get("id"):
+                blocks.append(("Schuhe – " + (b["boots"].get("why") or "")[:40], [b["boots"]["id"]]))
+            if b.get("situational"):
+                blocks.append(("Situativ gegen dieses Team", [x["id"] for x in b["situational"] if x.get("id")]))
+            try:
+                res = lcu.set_item_set(cid, f"Moosi · {champ}", blocks)
+                cs["items_msg"] = res.get("error") or "Item-Set im Shop ✓"
+            except Exception as e:  # noqa: BLE001
+                cs["items_msg"] = str(e)
+            done["items"], done["items_msg"] = key, cs["items_msg"]
+        else:
+            cs["items_msg"] = done.get("items_msg")
+    if cfg.get("auto_spells", False) and cs.get("assigned_role") == "JUNGLE" and not done.get("spells"):
+        try:
+            res = lcu.set_spells(11, 4)   # Smite + Flash, Flash stays on your side
+            done["spells"] = True
+            cs["spells_msg"] = res.get("error") or "Smite + Flash gesetzt ✓"
+        except Exception as e:  # noqa: BLE001
+            cs["spells_msg"] = str(e)   # the client connection of the poll loop (for manual actions like "set runes now")  # move mode requested from the app (settings button)
 REVIEW_CACHE = os.path.join(ROOT, "review_cache.json")
-EDITABLE = ["language", "role_auto", "main_role", "riot_id", "platform", "riot_api_key", "champion_pool", "auto_import_runes", "review_games", "profile_games",
+EDITABLE = ["language", "role_auto", "main_role", "riot_id", "platform", "riot_api_key", "champion_pool", "auto_import_runes", "auto_item_set", "auto_spells", "runes_skip", "coach_all_accounts", "review_games", "profile_games",
             "meta_bracket", "meta_max_matches"]
 
 
@@ -181,7 +214,9 @@ def run_review(cfg):
             prev = STATE.get("review") or {}
         if (prev.get("account") or "").lower() != (rid or "").lower():
             prev = None
-        res = review.run(riot_cred(cfg), cfg.get("platform", "euw1"), rid, max(30, int(cfg.get("review_games", 30))),
+        if prev is None:   # games of this account from an earlier switch -> only new games are loaded
+            prev = load_review_file(rid)
+        res = review.run(riot_cred(cfg), account_platform(cfg, rid), rid, max(30, int(cfg.get("review_games", 30))),
                          progress=progress, prev=prev)
     except Exception as e:
         with LOCK:
@@ -196,6 +231,11 @@ def run_review(cfg):
     attach_clips(res["games"], recorder.list_sessions())
     with open(REVIEW_CACHE, "w", encoding="utf-8") as f:
         json.dump(res, f)
+    try:
+        with open(review_file(rid), "w", encoding="utf-8") as f:
+            json.dump(res, f)
+    except OSError:
+        pass
     with LOCK:
         STATE["review"] = res
         STATE["review_status"] = {"running": False, "account": rid, "at": res["analysed_at"]}
@@ -242,6 +282,77 @@ def cloud(cfg, method, path, body=None):
 RID_RE = __import__("re").compile(r"^[^#]{1,24}#[^#]{1,8}$")
 
 
+def review_file(rid):
+    import re as _re
+    slug = _re.sub(r"[^a-z0-9]+", "_", (rid or "").lower()).strip("_")[:40] or "x"
+    return os.path.join(os.path.dirname(REVIEW_CACHE), f"review_{slug}.json")
+
+
+def load_review_file(rid):
+    try:
+        with open(review_file(rid), encoding="utf-8") as f:
+            r = json.load(f)
+        return r if (r.get("account") or "").lower() == (rid or "").lower() else None
+    except (OSError, ValueError):
+        return None
+
+
+def account_platform(cfg, rid):
+    a = next((x for x in cfg.get("accounts") or [] if x.get("rid", "").lower() == (rid or "").lower()), None)
+    return (a or {}).get("plat") or cfg.get("platform", "euw1")
+
+
+PLATFORMS = ["euw1", "eun1", "na1", "kr", "tr1", "br1", "la1", "la2", "oc1", "ru", "jp1", "me1", "sg2", "tw2", "vn2"]
+RANK_CACHE = {}
+
+
+def check_account(cfg, rid, plat):
+    """Does this Riot ID exist, and on which server does it play LoL? Returns canonical name + platform."""
+    import urllib.parse as up
+    if not RID_RE.match(rid or ""):
+        return {"ok": False, "error": "Format: Name#TAG"}
+    n, t = rid.split("#", 1)
+    api = review.RiotAPI(riot_cred(cfg), plat or cfg.get("platform", "euw1"))
+    try:
+        acct = api.get(f"/riot/account/v1/accounts/by-riot-id/{up.quote(n.strip())}/{up.quote(t.strip())}")
+    except Exception as e:  # noqa: BLE001
+        msg = str(e)
+        return {"ok": False, "error": "Konto nicht gefunden – Name und #TAG prüfen" if "404" in msg else f"Riot nicht erreichbar: {msg[:80]}"}
+    puuid = acct.get("puuid")
+    canon = f"{acct.get('gameName', n)}#{acct.get('tagLine', t)}"
+    for p in [plat] + [x for x in PLATFORMS if x != plat]:   # chosen server first, then find the right one
+        try:
+            review.RiotAPI(riot_cred(cfg), p).get_platform(f"/lol/summoner/v4/summoners/by-puuid/{puuid}")
+            return {"ok": True, "rid": canon, "plat": p, "puuid": puuid, "moved": p != plat}
+        except Exception:  # noqa: BLE001
+            continue
+    return {"ok": False, "error": "Riot-Konto gefunden, aber auf keinem LoL-Server gespielt"}
+
+
+def account_rank(cfg, a):
+    """Solo/Duo rank text of one account, cached 5 min."""
+    k = a["rid"].lower()
+    hit = RANK_CACHE.get(k)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    out = None
+    try:
+        puuid = a.get("puuid")
+        api = review.RiotAPI(riot_cred(cfg), a.get("plat") or cfg.get("platform", "euw1"))
+        if not puuid:
+            import urllib.parse as up
+            n, t = a["rid"].split("#", 1)
+            puuid = api.get(f"/riot/account/v1/accounts/by-riot-id/{up.quote(n)}/{up.quote(t)}")["puuid"]
+        es = api.get_platform(f"/lol/league/v4/entries/by-puuid/{puuid}") or []
+        e = next((x for x in es if x.get("queueType") == "RANKED_SOLO_5x5"), None)
+        out = {"tier": e["tier"], "div": e.get("rank"), "lp": e.get("leaguePoints", 0),
+               "wins": e.get("wins", 0), "losses": e.get("losses", 0)} if e else {"tier": "UNRANKED"}
+    except Exception:  # noqa: BLE001
+        out = None
+    RANK_CACHE[k] = (time.time(), out)
+    return out
+
+
 def get_accounts(cfg):
     """Main + smurfs (max 5). Merged with the mobile app's list when logged in, so both apps show the same."""
     acc = [a for a in (cfg.get("accounts") or []) if isinstance(a, dict) and RID_RE.match(a.get("rid", ""))]
@@ -261,7 +372,8 @@ def set_accounts(cfg, accounts, main):
         rid = (a.get("rid") or "").strip()
         if RID_RE.match(rid) and rid.lower() not in seen:
             seen.add(rid.lower())
-            acc.append({"rid": rid, "plat": a.get("plat") or cfg.get("platform", "euw1")})
+            acc.append({"rid": rid, "plat": a.get("plat") or cfg.get("platform", "euw1"),
+                        **({"puuid": a["puuid"]} if a.get("puuid") else {})})
     acc = acc[:5]
     cfg["accounts"] = acc
     sel = next((a for a in acc if a["rid"].lower() == (main or "").lower()), acc[0] if acc else None)
@@ -363,8 +475,20 @@ def coach_plan(gd, cfg, rev, cache=None):
     from . import coach
     import hashlib
     cache = COACH if cache is None else cache
-    games = sorted((rev.get("games") or []) + (rev.get("other_games") or []),
-                   key=lambda g: -(g.get("game_start") or 0))
+    games = (rev.get("games") or []) + (rev.get("other_games") or [])
+    others = []
+    if cfg.get("coach_all_accounts", True):   # smurf games count for the coach too (same player, more data)
+        seen = {g.get("match_id") for g in games}
+        for a in cfg.get("accounts") or []:
+            if a.get("rid", "").lower() == (rev.get("account") or "").lower():
+                continue
+            r2 = load_review_file(a["rid"]) or {}
+            add = [g for g in (r2.get("games") or []) + (r2.get("other_games") or []) if g.get("match_id") not in seen]
+            if add:
+                others.append(a["rid"])
+                games += add
+                seen.update(g.get("match_id") for g in add)
+    games = sorted(games, key=lambda g: -(g.get("game_start") or 0))
     if not games:
         return {"ready": False, "reason": "Noch keine Games analysiert. Starte die Analyse im Analyse-Tab."}
     ms = meta_stats(gd)
@@ -400,11 +524,15 @@ def coach_plan(gd, cfg, rev, cache=None):
     plan["roles"] = [main[1]]
     hist = games
     try:
-        hist = [v for k, v in load_history(rev.get("account")).items() if not k.startswith("__")] or games
+        hist = [v for k, v in load_history(rev.get("account")).items() if not k.startswith("__")]
+        for rid2 in others:
+            hist += [v for k, v in load_history(rid2).items() if not k.startswith("__")]
+        hist = hist or games
         plan["progress"] = coach.progress(hist, plan.get("focus"))
     except Exception:
         plan["progress"] = []
     plan["account"] = rev.get("account") or cfg.get("riot_id")
+    plan["accounts_used"] = [plan["account"]] + others
     from .learning import update_task
     plan["session_task"] = update_task(plan["account"], main, plan, games) if plan.get("ready") else None
     plan["analysis_version"] = coach.VERSION
@@ -664,7 +792,10 @@ def poll_loop(gd, cfg, lcu):
                 cs = champselect.analyze(gd, lcu.champ_select(), cfg, meta_stats(gd), current_bracket(cfg),
                                          HIST_CACHE.get("games"))
                 # auto-import runes: again whenever champion or enemy jungler (matchup) changes
-                if cs and cs.get("runes") and cfg.get("auto_import_runes", True):
+                skip = {x.lower() for x in cfg.get("runes_skip") or []}
+                if cs:
+                    cs["runes_skipped"] = (cs.get("my_champion") or "").lower() in skip
+                if cs and cs.get("runes") and cfg.get("auto_import_runes", True) and not cs["runes_skipped"]:
                     key = (cs["my_champion"], tuple(sorted(cs.get("enemies", []))))  # re-push on every new enemy
                     if key != last_runes_key:
                         r = cs["runes"]
@@ -678,8 +809,11 @@ def poll_loop(gd, cfg, lcu):
                         last_runes_key = key
                     else:
                         cs["runes_import_msg"] = last_import
+                if cs:
+                    auto_items_spells(cfg, gd, lcu, cs, AUTO_DONE)
             else:
                 last_runes_key = None
+                AUTO_DONE.clear()
             if phase not in ("InProgress", "ChampSelect") and time.time() - last_rank > 60:
                 last_rank = time.time()
                 ranked.snapshot(lcu)
@@ -1171,8 +1305,11 @@ def make_handler(gd, cfg, lcu):
                 safe["riot_api_key"] = ""
                 safe["server_url"] = cfg.get("server_url", "")
                 return self._send(200, safe)
+            if self.path == "/api/accounts/ranks":
+                acc = get_accounts(cfg)
+                return self._send(200, {a["rid"]: account_rank(cfg, a) for a in acc})
             if self.path == "/api/accounts":
-                return self._send(200, {"accounts": get_accounts(cfg), "main": cfg.get("riot_id"),
+                return self._send(200, {"accounts": get_accounts(cfg), "main": cfg.get("riot_id"), "all": cfg.get("coach_all_accounts", True),
                                         "client": ranked.ACTIVE.get("account")})
             if self.path == "/api/sessions":
                 return self._send(200, recorder.list_sessions())
@@ -1254,13 +1391,16 @@ def make_handler(gd, cfg, lcu):
         def do_POST(self):
             if not self._remote_ok():
                 return
+            if self.path == "/api/accounts/check":
+                b = self._body()
+                return self._send(200, check_account(cfg, (b.get("rid") or "").strip(), b.get("plat")))
             if self.path == "/api/accounts":   # main + smurfs; choosing one makes it the shown account
                 b = self._body()
                 acc, switched = set_accounts(cfg, b.get("accounts"), b.get("main"))
                 if switched:
                     ranked.ACTIVE["account"] = cfg["riot_id"]   # until the client logs into another account
                     with LOCK:
-                        STATE["review"] = None
+                        STATE["review"] = load_review_file(cfg["riot_id"])   # instantly, then only new games
                     COACH.clear()
                     profile._mem.clear()
                     threading.Thread(target=lambda: run_review(cfg), daemon=True).start()
