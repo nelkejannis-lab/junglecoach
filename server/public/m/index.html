@@ -282,6 +282,13 @@
   .focus { padding:12px 14px; border-radius:16px; background:linear-gradient(160deg,rgba(45,212,191,.10),rgba(129,140,248,.05)); border:1px solid rgba(45,212,191,.22); margin-bottom:10px; }
   .focus .k { font-size:10.5px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; color:var(--acc); } .focus b { display:block; font-size:16px; margin:2px 0 4px; }
   .rqs { display:flex; flex-wrap:wrap; gap:6px 14px; } .rq { display:inline-flex; align-items:baseline; gap:6px; } .rq small { font-size:10px; font-weight:800; letter-spacing:.4px; color:#6b7590; text-transform:uppercase; }
+  /* grounded look (1.24): one solid accent, no gradient text/buttons, quieter surfaces */
+  :root { --bg:#0b0e13; --card:#141921; --card2:#1a2029; --line:#262e3b; --txt:#e6e9ee; --sec:#8c95a4; --acc:#3cc4a6; --grad:#3cc4a6; }
+  .g { background:none !important; -webkit-background-clip:initial !important; background-clip:initial !important; color:var(--txt) !important; }
+  .btn { background:var(--acc) !important; color:#06201a !important; border-radius:10px !important; box-shadow:none !important; }
+  .btn.sec { background:transparent !important; color:var(--txt) !important; border:1px solid var(--line) !important; }
+  .card { box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; border-radius:14px !important; }
+  .tabs { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; background:#10141b !important; box-shadow:none !important; }
 </style>
 <script src="/m/coaching-score.js"></script><script src="/m/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}

@@ -682,6 +682,76 @@ button:focus-visible, .fitem:focus-visible, .click:focus-visible, a:focus-visibl
   .rail { grid-column:2; grid-row:2; height:auto; overflow:visible; position:static; border-radius:32px; border:1px solid rgba(255,255,255,.18); }
 }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
+/* ================= Grounded UI (1.24): less "AI look" – solid surfaces, one accent, no glow, no gradients, no emoji ================= */
+:root { --bg:#0b0e13; --panel:#10141b; --card:#141921; --card2:#1a2029; --card3:#222936; --line:#262e3b; --sep:#1e2530;
+  --txt:#e6e9ee; --sec:#8c95a4; --acc:#3cc4a6; --acc-ink:#06201a; --acc2:#7c8cf8;
+  --green:#4cc38a; --red:#e5605a; --orange:#d9a441; --gold:#d6a84e; --purple:#9d8cf0;
+  --grad:var(--acc); --shadow:none; --r:12px; }
+html, body { background:var(--bg); }
+.scene { background:var(--bg) !important; } .scene i { display:none !important; }
+body::before, body::after { display:none !important; }
+* { text-shadow:none !important; }
+/* surfaces: flat, one 1px border, no blur, no inner light */
+.shell { padding:14px; column-gap:12px; }
+.shell > main, .rail { background:var(--panel) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  border:1px solid var(--line) !important; box-shadow:none !important; }
+.shell > main { border-radius:14px !important; padding:0 32px 56px; }
+.rail { border-radius:14px !important; }
+@media (min-width:1381px) { .shell > main { border-radius:14px !important; } }
+.topbar { background:var(--panel) !important; backdrop-filter:none !important; border-radius:14px 14px 0 0 !important; margin:0 -32px 22px; padding:16px 32px 14px; border-bottom:1px solid var(--line); }
+.card, .fcard, .quest, .acct, .dth, .brief-i, .stat, .mcard, .fitem, .hero-banner { box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+.card { background:var(--card) !important; border:1px solid var(--line) !important; border-radius:var(--r) !important; }
+.card::before, .card::after { display:none !important; }
+.fcard, .quest, .acct, .dth, .brief-i { background:var(--card2) !important; border:1px solid var(--line) !important; border-radius:10px !important; }
+.quest:hover { transform:none; border-color:#33404f !important; }
+/* navigation: solid sidebar, active item = accent bar + tint (no gradient pill, no glow) */
+aside, aside:hover { background:var(--panel) !important; border:1px solid var(--line) !important; box-shadow:none !important; backdrop-filter:none !important; border-radius:14px !important; margin-right:0; }
+nav#nav button { border-radius:8px !important; color:var(--sec) !important; transform:none !important; height:40px; }
+nav#nav button:hover { background:var(--card2) !important; color:var(--txt) !important; }
+nav#nav button.act { background:rgba(60,196,166,.12) !important; color:var(--txt) !important; box-shadow:inset 3px 0 0 var(--acc) !important; }
+nav#nav button.act .ic { color:var(--acc) !important; }
+.logo-m, .logo i { box-shadow:none !important; }
+/* buttons: flat accent with dark ink, secondary = outline */
+.btn { background:var(--acc) !important; color:var(--acc-ink) !important; border-radius:8px !important; box-shadow:none !important; font-weight:700; }
+.btn:hover { filter:brightness(1.08); transform:none !important; }
+.btn:disabled { background:var(--card3) !important; color:var(--sec) !important; }
+.btn.sec { background:transparent !important; color:var(--txt) !important; border:1px solid var(--line) !important; }
+.btn.sec:hover { background:var(--card2) !important; }
+.chip, .rolechip, .qchip, .rchip, .q-lv, .sev, .bdg { border-radius:6px !important; }
+/* text: no gradient text, calmer headings */
+.g, .title .g, h2.g { background:none !important; -webkit-background-clip:initial !important; background-clip:initial !important; color:var(--txt) !important; }
+.title { letter-spacing:-.4px; font-weight:750; }
+.tag { background:none !important; padding:0 !important; color:var(--sec) !important; letter-spacing:.6px; text-transform:uppercase; font-size:11px !important; }
+/* bars & rings: solid accent */
+.q-bar i, .upd-bar i, .bbar i, .pa-bar i { background:var(--acc) !important; }
+.bbar { background:rgba(229,96,90,.45) !important; }
+.pg-score { box-shadow:none; background:var(--card2); }
+.pgm { backdrop-filter:none !important; background:rgba(5,7,10,.72) !important; }
+.pg-card { border:1px solid var(--line) !important; }
+.pg-art { opacity:.18; }
+.drill { background:none !important; border:0 !important; border-left:2px solid var(--acc) !important; border-radius:0 !important; padding:2px 0 2px 10px !important; color:#c9cfd8 !important; }
+.empty .ico { display:none; }
+.hero-banner .art { opacity:.16 !important; filter:saturate(.7); }
+/* motion: short and quiet */
+.enter .card, .rail.enter > * { animation-duration:.25s !important; animation-timing-function:ease-out !important; }
+input.f, select.f, textarea.f { background:var(--bg) !important; border:1px solid var(--line) !important; border-radius:8px !important; box-shadow:none !important; }
+input.f:focus, select.f:focus, textarea.f:focus { border-color:var(--acc) !important; outline:none; }
+aside, aside:hover { align-self:stretch !important; max-height:none !important; height:calc(100vh - 28px) !important; }
+.tsearch { background:var(--bg) !important; border:1px solid var(--line) !important; border-radius:8px !important; box-shadow:none !important; height:40px; }
+.pcap { background:var(--card) !important; border:1px solid var(--line) !important; border-radius:10px !important; box-shadow:none !important; backdrop-filter:none !important; }
+.mcard { background:var(--card2) !important; border:1px solid var(--line) !important; border-radius:12px !important; box-shadow:none !important; }
+.mmood { background:none !important; border:1px solid var(--line) !important; }
+.q-xp { color:var(--sec) !important; } .q-lv2 { color:var(--acc) !important; background:rgba(60,196,166,.12) !important; } .q-lv3 { color:var(--gold) !important; }
+.status, .gib, .tbtn, .tpill { box-shadow:none !important; backdrop-filter:none !important; }
+.q-cele { background:var(--card) !important; border-color:var(--line) !important; box-shadow:inset 3px 0 0 var(--gold) !important; }
+.stabs, .stabs button, .seg, .seg button, .tabs-seg button, .rfr .btn, .rail .btn, .status, .gib, .ract, .acct .x { border-radius:8px !important; }
+.stabs button.on, .stabs button.act, .seg button.on { background:var(--card3) !important; box-shadow:none !important; }
+.acct .x { background:transparent !important; border:1px solid var(--line) !important; color:var(--sec) !important; }
+.shell { grid-template-columns:226px minmax(0,1fr) 344px; } @media (max-width:1380px) { .shell { grid-template-columns:226px minmax(0,1fr); } }
+aside, aside:hover { width:212px !important; }
+.shell > main, .rail { height:calc(100vh - 28px) !important; }
+.rsee, .radd, .rfr button, .rail button { border-radius:8px !important; box-shadow:none !important; }
 </style></head>
 <body>
 <div class="scene"><i></i><i></i><i></i></div>
@@ -1893,7 +1963,7 @@ function renderAnalyse() {
   } else if (anTab === "deaths") h += r ? deathCompareCard(r.games) || card("", "", empty("💀", "Keine Todesdaten", "Lass deine Games prüfen."), true) : card("", "", empty("💀", "Noch keine Games geprüft", ""), true);
   else h += sessionsCards();
   h += scoreChartCard(anRows()) + hero;   // the long-term view comes after the per-game coaching (most visits are about the last game)
-  return page("Analyse", "Deine Spieler-Analyse wie bei op.gg & Mobalytics – plus Deep-Analyse jedes Games mit Fehlern und Clips.", h);
+  return page("Analyse", "Jedes Game mit Score, Fehlern, Toden und Clips.", h);
 }
 
 // your death causes per game vs. better players (winners one elo bracket higher, same role, from the crawler)
@@ -2643,6 +2713,9 @@ function postgameModal() {
     ${head}${body}
     <div class="pg-act"><button class="btn" onclick="pgClose(true)" ${g ? "" : "disabled"}>${en ? "Full analysis" : "Ganze Analyse"}${g && g.clips ? " + Clips" : ""}</button><button class="btn sec" onclick="pgClose()">${en ? "Close" : "Schließen"}</button></div></div></div>`;
 }
+// decorative emoji make the UI look generated – strip them, the text carries the meaning
+const DECO = /(?:🎯|💡|✦|⚖️|✨|🔥|💀|🏆|🧠|⏳|👋|⚔️|📈|📉|🚀|⭐|🎉|👉|📌|🛡️|⚡)\uFE0F?\s?/gu;
+const deco = h => h.replace(DECO, "");
 function render() {
   const ph = state.phase || "…";
   const label = {InGame: "Im Spiel", ChampSelect: "Champ Select", Lobby: "Lobby", None: "Client bereit", Matchmaking: "Suche läuft", ReadyCheck: "Match gefunden", EndOfGame: "Spielende"}[ph] || ph;
@@ -2653,7 +2726,7 @@ function render() {
   $("#tright").innerHTML = tr(topRight()); renderRail();
   const R = {friends: renderFriends, coach: renderCoach, profile: renderProfile, ranked: renderRanked, select: renderSelect, live: renderLive, analyse: renderAnalyse, meta: renderMeta, settings: renderSettings};
   const gate = needsOnboarding();
-  const html = (view !== "settings" ? updateCard() : "") + (gate ? renderOnboarding() : R[view]()) + (gate ? "" : postgameModal());
+  const html = deco((view !== "settings" ? updateCard() : "") + (gate ? renderOnboarding() : R[view]()) + (gate ? "" : postgameModal()));
   const vkey = gate ? "onboarding" : view;
   const main = $("#main");
   const tmp = document.createElement("div"); tmp.innerHTML = html; translateTree(tmp);

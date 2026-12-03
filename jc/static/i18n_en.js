@@ -5,7 +5,7 @@ window.I18N_EN = {
 "Vor dem nächsten Game": "Before your next game",
 "Live angepasst – ein Gegner zwingt dich dazu": "Adapted live – an enemy forces it", "Aus deinem Build-Pfad": "From your build path",
 "Genug Gold – kaufen, wenn kein Objective ansteht": "Enough gold – buy if no objective is up",
-"Nächstes Item": "Next item", "Deine 3 Aufgaben": "Your 3 tasks", "Jetzt aktualisieren": "Update now", "Manuell herunterladen": "Download manually",
+"Nächstes Item": "Next item", "Jedes Game mit Score, Fehlern, Toden und Clips.": "Every game with score, mistakes, deaths and clips.", "Deine 3 Aufgaben": "Your 3 tasks", "Jetzt aktualisieren": "Update now", "Manuell herunterladen": "Download manually",
 "Ein Klick: Moosi lädt das Update, schließt sich, installiert und startet neu. Deine Einstellungen bleiben erhalten.": "One click: Moosi downloads the update, closes, installs and restarts. Your settings stay.", "Nach dem Game": "After the game", "Game-Zusammenfassung anzeigen": "Show game summary",
 "Sobald ein Game endet: Sieg/Niederlage, Moosi-Score, LP, Top 3 und was du nächstes Game besser machst. Speichert sofort.": "As soon as a game ends: win/loss, Moosi score, LP, top 3 and what to do better next game. Saves instantly.", "Coach über alle Konten": "Coach across all accounts",
 "Smurf-Games zählen für Coach, Fortschritt und Schwächen mit. Analyse und Profil bleiben pro Konto.": "Smurf games count for coach, progress and weaknesses. Analyse and profile stay per account.",
