@@ -560,6 +560,11 @@ def coach_plan(gd, cfg, rev, cache=None):
     plan["accounts_used"] = [plan["account"]] + others
     from .learning import update_task
     plan["session_task"] = update_task(plan["account"], main, plan, games) if plan.get("ready") else None
+    try:   # the 3 tracked tasks, checked off automatically after ranked games
+        from . import quests
+        plan["quests"] = quests.update(plan["account"], plan, games, coach._fmt) if plan.get("ready") else None
+    except Exception:  # noqa: BLE001
+        plan["quests"] = None
     plan["analysis_version"] = coach.VERSION
     plan["_n"], plan["_t"] = len(games), games[0].get("game_start")
     plan["_cache_key"], plan["_cached_at"] = cache_key, time.time()

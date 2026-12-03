@@ -392,6 +392,16 @@
 .pg-next{padding:16px 26px 0}.pg-skel{padding:0 26px}.pg-skel .skel{height:56px;margin-top:10px}.pg-act{display:flex;gap:10px;padding:20px 26px 24px}.pg-act .btn{flex:1}
 @media(max-width:560px){.pg-cols{grid-template-columns:1fr}}
 .upd-bar{height:10px;border-radius:6px;background:var(--card2);overflow:hidden;margin:12px 0 4px}.upd-bar i{display:block;height:100%;background:var(--grad,linear-gradient(90deg,#34d399,#818cf8));transition:width .5s ease}
+.quests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}@media(max-width:1250px){.quests{grid-template-columns:1fr}}
+.quest{padding:16px;border-radius:16px;background:var(--card2);border:1px solid var(--sep);display:flex;flex-direction:column;gap:8px;transition:transform .2s}.quest:hover{transform:translateY(-2px)}
+.quest.close{border-color:rgba(52,211,153,.45);box-shadow:0 0 0 3px rgba(52,211,153,.08)}.quest h4{margin:0;font-size:16px}.q-t{color:#5eead4;font-weight:800;white-space:nowrap}
+.q-top{display:flex;justify-content:space-between;align-items:center}.q-lv{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}.q-lv1{background:rgba(148,163,184,.16);color:#cbd5e1}.q-lv2{background:rgba(94,234,212,.14);color:#5eead4}.q-lv3{background:rgba(245,197,66,.16);color:#f5c542}
+.q-xp{font-size:11px;font-weight:800;color:#a78bfa}.q-prog{display:flex;align-items:center;justify-content:space-between;gap:10px}.q-prog b{font-size:18px}
+.q-dots{display:flex;gap:6px}.q-dot{width:26px;height:26px;border-radius:8px;border:1.5px dashed rgba(255,255,255,.16);display:grid;place-items:center;font-size:12px;font-weight:900}
+.q-dot.ok{border:none;background:rgba(52,211,153,.2);color:#34d399;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}.q-dot.no{border:none;background:rgba(248,113,113,.14);color:#f87171}
+.q-rank{display:flex;align-items:center;gap:12px}.q-rank b{font-size:18px}.q-bar{flex:1;height:8px;border-radius:6px;background:var(--card2);overflow:hidden}.q-bar i{display:block;height:100%;background:linear-gradient(90deg,#a78bfa,#5eead4)}
+.q-donel{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.q-done{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(52,211,153,.1);color:#34d399}
+.q-cele{display:flex;gap:16px;align-items:center;border-color:rgba(245,197,66,.45);background:linear-gradient(90deg,rgba(245,197,66,.12),transparent);animation:modalIn .6s cubic-bezier(.2,1,.3,1)}.q-burst{font-size:34px;animation:pop .7s cubic-bezier(.2,1.8,.4,1)}
 </style>
 <script src="/coaching-score.js"></script><script src="/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -2019,6 +2029,29 @@ function pcRecap() {
       <div class="stat"><b>${sm.streak > 0 ? sm.streak + "× W" : sm.streak < 0 ? -sm.streak + "× L" : "–"}</b><span>Serie</span></div></div>
       <p class="small" style="margin:10px 0 0">${esc(say)}</p></div></div>`, true);
 }
+// ---- tracked tasks: 3 things to improve, checked off automatically after ranked games
+let questSeen = {};
+try { questSeen = JSON.parse(localStorage.getItem("moosi_quests_seen") || "{}"); } catch (e) {}
+function questsCard(Q) {
+  const en = LANG === "en", fresh = (Q.just_done || []).filter(q => !questSeen[q.id]);
+  if (fresh.length) setTimeout(() => { fresh.forEach(q => questSeen[q.id] = 1); try { localStorage.setItem("moosi_quests_seen", JSON.stringify(questSeen)); } catch (e) {} }, 4000);
+  const lvl = q => `<span class="q-lv q-lv${q.level}">${en ? q.level_name[1] : q.level_name[0]} ${"★".repeat(q.level)}${"☆".repeat(3 - q.level)}</span>`;
+  const dots = q => { const r = q.results.slice(-Q.window); return Array.from({length: Q.window}, (_, i) => { const x = r[i];
+    return x ? `<span class="q-dot ${x.ok ? "ok" : "no"}" title="${esc(x.champion || "")} · ${esc(x.val_txt)}">${x.ok ? "✓" : "✕"}</span>` : `<span class="q-dot"></span>`; }).join(""); };
+  const item = q => `<div class="quest ${q.hits >= Q.need - 1 && q.hits > 0 ? "close" : ""}">
+      <div class="q-top">${lvl(q)}<span class="q-xp">+${q.xp} XP</span></div>
+      <h4>${esc(q.label)} <span class="q-t">${esc(q.target_txt)}</span></h4>
+      <div class="q-prog"><div class="q-dots">${dots(q)}</div><b>${q.hits}/${Q.need}</b></div>
+      <div class="small muted">${q.games ? (en ? `${Q.need} hits in your last ${Q.window} ranked games` : `${Q.need} Treffer in deinen letzten ${Q.window} Ranked-Games`) : (en ? "Starts with your next ranked game" : "Startet mit deinem nächsten Ranked-Game")}</div>
+      <div class="drill">🎯 ${esc(en ? q.tip_en : q.tip)}</div></div>`;
+  const doneList = (Q.done || []).slice(0, 4).map(q => `<span class="q-done" title="${esc(q.label)} ${esc(q.target_txt)}">✓ ${esc(q.label)} ${"★".repeat(q.level)}</span>`).join("");
+  return `${fresh.map(q => `<div class="card wide q-cele"><div class="q-burst">🏆</div><div><b>${en ? "Task done!" : "Aufgabe geschafft!"}</b> ${esc(q.label)} ${esc(q.target_txt)} · ${en ? q.level_name[1] : q.level_name[0]} <span class="green">+${q.xp} XP</span>
+      <div class="small muted">${q.level < 3 ? (en ? "Next level is waiting below." : "Die nächste Stufe wartet schon unten.") : (en ? "Mastered – a new skill takes its place." : "Gemeistert – eine neue Aufgabe rückt nach.")}</div></div></div>`).join("")}
+    ${card(en ? "Your 3 tasks" : "Deine 3 Aufgaben", en ? "Moosi checks them after every ranked game – no ticking needed. Normals don't count." : "Moosi hakt sie nach jedem Ranked-Game selbst ab. Normals zählen nicht.",
+    `<div class="q-rank"><span>${en ? "Level" : "Stufe"} <b>${Q.rank}</b></span><div class="q-bar"><i style="width:${Q.rank_pct}%"></i></div><span class="muted small">${Q.xp} XP · ${Q.done_n} ${en ? "done" : "geschafft"}</span></div>
+     <div class="quests">${(Q.active || []).map(item).join("") || `<p class="muted">${en ? "Play a few ranked games – then your tasks appear." : "Spiel ein paar Ranked-Games – dann erscheinen deine Aufgaben."}</p>`}</div>
+     ${doneList ? `<div class="q-donel"><span class="muted small">${en ? "Done:" : "Geschafft:"}</span> ${doneList}</div>` : ""}`, true)}`;
+}
 function coachBody(c, who) {
   const pt = c.player_type, cons = c.consistency, t = c.tilt;
   const counts = {}; (c.trend || []).forEach(g => g.champion && (counts[g.champion] = (counts[g.champion] || 0) + 1));
@@ -2033,8 +2066,9 @@ function coachBody(c, who) {
         <div class="meta"><span>${c.games} Games${(c.roles || []).length > 1 ? " · " + c.roles.map(r => ROLE_DE[r] || r).join(", ") : ""}</span>${c.account ? `<span>${esc(c.account)}</span>` : ""}
           <span>vs ${esc(c.scope)} · ${c.bench_games.toLocaleString("de-DE")} Games</span>${c.confidence ? `<span title="${esc(c.confidence)}">⚖️ ${esc(c.confidence.split(" – ")[0])}</span>` : ""}</div></div>
       <div class="coach-match-score"><span>Moosi-Score · letzte 10 Matches</span><strong>${Number.isFinite(matchScore) ? matchScore.toFixed(1) + " / 10" : "–"}</strong></div></div></div>`;
+  if (!who && c.quests) h += questsCard(c.quests);
   if (!who) h += goalsCard() + pcRecap();
-  if (c.session_task) h += card("", "",
+  if (c.session_task && !(c.quests && !who)) h += card("", "",
     `<div style="display:flex;gap:18px;align-items:center">${moosi(c.score >= 60 ? "proud" : "happy", 92)}<div style="flex:1"><div class="fcard"><div class="k">${who ? `Moosis Aufgabe für ${esc(who)}s nächste Session` : "Moosis Aufgabe für deine nächste Session"}</div><h4>${esc(c.session_task.title)}</h4><div class="drill">🎯 ${esc(c.session_task.drill)}</div>
       <div class="small muted">${esc(c.session_task.check)}</div>${(c.session_task.scenes || []).map(s => `<a class="small" href="/clips/${encodeURIComponent(s.session_id)}/${encodeURIComponent(s.file)}" target="_blank" rel="noopener">▶ ${esc(s.title)} · selbst prüfen</a>`).join("<br>")}</div></div></div>`, true);
   h += card("Deine Schwerpunkte", "Das bringt dir gerade am meisten Winrate – automatisch gewählt aus Schwächen, die in deinen Niederlagen den Unterschied machen.",
@@ -2562,9 +2596,18 @@ function motionIn(root) {
   root.querySelectorAll(".stat b, .ring b, .big").forEach(el => { if (!el.children.length) countUp(el); });
 }
 // ---- post-game summary: pops up when a game ends; fills in score, coaching, deaths, LP when the analysis is ready
-let pgSeen = null, pgPoll = 0, pgLP = null;
+let pgSeen = null, pgPoll = 0, pgLP = null, pgCoachKey = null;
 try { pgSeen = localStorage.getItem("moosi_pg_seen"); } catch (e) {}
 function pgClose(go_) { const pg = state.postgame; pgSeen = pg && pg.key; try { localStorage.setItem("moosi_pg_seen", pgSeen); } catch (e) {} if (go_) { const all = reviewData ? anAll(reviewData) : []; const i = all.findIndex(g => g.match_id === pg.match_id); if (i >= 0) { selGame = i; anPage = Math.floor(i / 10); } go("analyse"); } else render(); }
+function pgQuests(pg) {   // which tracked tasks this game ticked off
+  if (pgCoachKey !== pg.key) { pgCoachKey = pg.key; coachData = null; loadCoach(); }
+  const Q = coachData && coachData.quests; if (!Q) return "";
+  const all = [...(Q.active || []), ...(Q.just_done || [])], en = LANG === "en";
+  const rows = all.map(q => ({q, r: (q.results || []).find(r => r.match_id === pg.match_id)})).filter(x => x.r);
+  if (!rows.length) return "";
+  return `<div class="pg-next"><div class="pg-h">${en ? "Your tasks" : "Deine Aufgaben"}</div>${rows.map(({q, r}) => `<div class="pg-i"><span class="q-dot ${r.ok ? "ok" : "no"}" style="width:22px;height:22px">${r.ok ? "✓" : "✕"}</span>
+    ${esc(q.label)} ${esc(q.target_txt)} · ${en ? "you" : "du"}: <b>${esc(r.val_txt)}</b> <span class="muted">· ${q.status === "done" ? (en ? "done! 🏆" : "geschafft! 🏆") : `${q.hits}/${Q.need}`}</span></div>`).join("")}</div>`;
+}
 function postgameModal() {
   const pg = state.postgame;
   if (!pg || pg.key === pgSeen || Date.now() / 1000 - pg.at > 3 * 3600 || (cfgData && cfgData.postgame_popup === false)) return "";
@@ -2591,6 +2634,7 @@ function postgameModal() {
     body = `<div class="pg-cols"><div><div class="pg-h green">${en ? "Went well" : "Lief gut"}</div>${good.map(x => `<div class="pg-i">✓ ${esc(T(x, "title"))}</div>`).join("") || '<div class="pg-i muted">–</div>'}</div>
         <div><div class="pg-h red">${en ? "Cost you" : "Hat dich gekostet"}</div>${bad.map(x => `<div class="pg-i">✕ ${esc(T(x, "title"))}</div>`).join("") || '<div class="pg-i muted">–</div>'}</div></div>
       ${worst && worst.wp <= -3 ? `<div class="pg-death">💀 ${en ? "Most expensive death" : "Teuerster Tod"} ${Math.floor(worst.t / 60)}:${String(worst.t % 60).padStart(2, "0")} · <b class="red">${worst.wp.toFixed(1)} %</b> ${en ? "win chance" : "Siegchance"} · ${esc(en ? worst.zone_en : worst.zone_de)}</div>` : ""}
+      ${pgQuests(pg)}
       ${les.length ? `<div class="pg-next"><div class="pg-h">${en ? "Next game" : "Nächstes Game"}</div>${les.map((l, i) => `<div class="pg-i"><span class="lrn-n">${i + 1}</span> ${esc(T(l, "text"))}</div>`).join("")}</div>` : ""}`;
   }
   return `<div class="mmodal pgm" onclick="if(event.target===this)pgClose()"><div class="card pg-card">

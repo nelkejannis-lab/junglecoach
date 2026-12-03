@@ -193,7 +193,9 @@ def analyze(games, bench, now=None, bench_by_champ=None):
         target = quantile(dist[m], 0.65 if higher else 0.35)
         profile.append({"metric": m, "label": label, "you": _fmt(m, med), "percentile": p,
                         "top": _fmt(m, quantile(dist[m], 0.75 if higher else 0.25)), "target": target,
-                        "target_txt": _fmt(m, target)})
+                        "target_txt": _fmt(m, target), "med": med,
+                        # three steps for tracked tasks: solid → good → strong (vs. your elo/champion)
+                        "levels": [quantile(dist[m], q if higher else 1 - q) for q in (0.55, 0.65, 0.8)]})
     profile.sort(key=lambda x: -x["percentile"])
     strengths = [x for x in profile if x["percentile"] >= 60][:3]
     weaknesses = sorted([x for x in profile if x["percentile"] <= 45], key=lambda x: x["percentile"])[:4]
@@ -309,6 +311,7 @@ def analyze(games, bench, now=None, bench_by_champ=None):
             why += f" · in Siegen deutlich besser als in Niederlagen"
         focus.append({"metric": m, "role": main_role, "champion": games[0].get("champion"), "title": title, "why": why, "drill": drill_txt.format(t=w["target_txt"]),
                       "target": w["target_txt"], "target_val": w["target"], "higher": higher, "last10": f"{len(ok)}/{len(hit)}",
+                      "levels": w.get("levels"), "med": w.get("med"), "label": w.get("label"), "percentile": w.get("percentile"),
                       "week": {"done": len(week_ok), "games": len(week)}})
     if tilt.get("rule") and len(focus) < 3:
         focus.append({"metric": "tilt", "title": "Session-Disziplin", "why": tilt["rule"],
