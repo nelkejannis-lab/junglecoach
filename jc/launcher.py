@@ -80,6 +80,8 @@ def main():
         flags = (0x08000000 | 0x00004000) if sys.platform == "win32" else 0  # no window, below-normal priority
         proc = subprocess.Popen(_overlay_cmd(), creationflags=flags)
         atexit.register(proc.terminate)
+        from jc import updater
+        updater.OVERLAY_PROCS.append(proc)   # closed before a one-click update installs
 
     try:
         import webview  # pywebview -> native app window

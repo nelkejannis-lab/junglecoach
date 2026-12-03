@@ -391,6 +391,7 @@
 .pg-i{font-size:13.5px;padding:6px 0;border-top:1px solid var(--sep);display:flex;gap:8px;align-items:flex-start}.pg-death{margin:10px 26px 0;padding:10px 14px;border-radius:12px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);font-size:13px}
 .pg-next{padding:16px 26px 0}.pg-skel{padding:0 26px}.pg-skel .skel{height:56px;margin-top:10px}.pg-act{display:flex;gap:10px;padding:20px 26px 24px}.pg-act .btn{flex:1}
 @media(max-width:560px){.pg-cols{grid-template-columns:1fr}}
+.upd-bar{height:10px;border-radius:6px;background:var(--card2);overflow:hidden;margin:12px 0 4px}.upd-bar i{display:block;height:100%;background:var(--grad,linear-gradient(90deg,#34d399,#818cf8));transition:width .5s ease}
 </style>
 <script src="/coaching-score.js"></script><script src="/coaching-view.js"></script><style>
 .coaching-panel{margin:14px 0}.coaching-panel h3{margin:0 0 8px}.coaching-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -2327,10 +2328,28 @@ async function openUpdate() {
   catch(e) { updateMessage = "Download konnte nicht geöffnet werden. Bitte erneut versuchen."; }
   render();
 }
+let upd = null;   // one-click update progress
+async function installUpdate() {
+  upd = {phase: "download", pct: 0}; render();
+  try { await fetch("/api/update/install", {method: "POST"}); } catch (e) { upd = {phase: "error", error: e.message}; return render(); }
+  const poll = async () => {
+    try { upd = await getJson("/api/update/status"); } catch (e) { upd = {phase: "install", pct: 100}; }   // server gone = installer is running
+    render();
+    if (upd.phase !== "error") setTimeout(poll, 700);
+  };
+  poll();
+}
 function updateCard(always = false) {
-  const u = updateInfo || {};
-  if (!always && !u.available) return "";
-  return '<div class="card wide"><h3>' + (u.available ? 'Moosi ' + esc(u.latest) + ' ist verfügbar' : 'App-Updates') + '</h3><p>' + esc(u.error || (u.available ? 'Eine neue PC-Version ist bereit. Deine Einstellungen bleiben erhalten.' : u.current ? 'Installiert: ' + u.current + ' · Aktuell' : 'Version wird geprüft.')) + '</p>' + (u.available ? '<button class="btn" onclick="openUpdate()">Update herunterladen</button> ' : '') + '<button class="btn" onclick="checkUpdate()">' + (updateBusy ? 'Prüfe …' : 'Nach Updates suchen') + '</button><p class="hint">' + esc(updateMessage) + '</p></div>';
+  const u = updateInfo || {}, en = LANG === "en";
+  if (!always && !u.available && !upd) return "";
+  if (upd && upd.phase !== "error") {
+    const inst = upd.phase === "install";
+    return `<div class="card wide upd"><h3>${inst ? (en ? "Installing – Moosi restarts by itself" : "Wird installiert – Moosi startet gleich neu") : (en ? "Downloading update" : "Update wird geladen")} ${esc(u.latest || "")}</h3>
+      <div class="upd-bar"><i style="width:${inst ? 100 : upd.pct || 2}%"></i></div>
+      <p class="hint">${inst ? (en ? "The window closes for a few seconds. Your settings, stats and clips stay." : "Das Fenster schließt sich für ein paar Sekunden. Einstellungen, Stats und Clips bleiben erhalten.") : (upd.pct || 0) + " %"}</p></div>`;
+  }
+  return '<div class="card wide"><h3>' + (u.available ? 'Moosi ' + esc(u.latest) + ' ist verfügbar' : 'App-Updates') + '</h3><p>' + esc((upd && upd.error) || u.error || (u.available ? 'Ein Klick: Moosi lädt das Update, schließt sich, installiert und startet neu. Deine Einstellungen bleiben erhalten.' : u.current ? 'Installiert: ' + u.current + ' · Aktuell' : 'Version wird geprüft.')) + '</p>'
+    + (u.available ? '<button class="btn" onclick="installUpdate()">Jetzt aktualisieren</button> <button class="btn sec" onclick="openUpdate()">Manuell herunterladen</button> ' : '<button class="btn" onclick="checkUpdate()">' + (updateBusy ? 'Prüfe …' : 'Nach Updates suchen') + '</button>') + '<p class="hint">' + esc(updateMessage) + '</p></div>';
 }
 let refreshBusy = false, refreshMessage = "";
 async function refreshData() {

@@ -1091,6 +1091,9 @@ def make_handler(gd, cfg, lcu):
         def do_GET(self):
             if not self._remote_ok():
                 return
+            if self.path == "/api/update/status":
+                from . import updater
+                return self._send(200, updater.STATUS)
             if self.path == "/api/update":
                 from . import updater
                 return self._send(200, updater.check())
@@ -1477,6 +1480,26 @@ def make_handler(gd, cfg, lcu):
                 PUBLIC["at"] = 0
                 profile.REFRESH_UNTIL = time.time() + 60
                 profile._mem.clear()
+                return self._send(200, {"ok": True})
+            if self.path == "/api/update/install":   # one click: download, install silently, restart
+                from . import updater
+                if updater.STATUS.get("phase") in ("download", "install"):
+                    return self._send(200, {"ok": True})
+
+                def _quit():
+                    for p in updater.OVERLAY_PROCS:
+                        try:
+                            p.terminate()
+                        except Exception:  # noqa: BLE001
+                            pass
+                    try:
+                        recorder_obj = REC.get("obj")
+                        if recorder_obj and recorder_obj.active:
+                            recorder_obj.stop()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    os._exit(0)
+                threading.Thread(target=updater.download_and_install, args=(_quit,), daemon=True).start()
                 return self._send(200, {"ok": True})
             if self.path == "/api/update/open":
                 from . import updater

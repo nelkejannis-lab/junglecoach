@@ -1,6 +1,6 @@
 ; Inno Setup script – builds Moosi-Setup.exe
 #define AppName "Moosi"
-#define AppVersion "1.21.0"
+#define AppVersion "1.22.0"
 #define AppExe "Moosi.exe"
 
 [Setup]
@@ -20,7 +20,14 @@ UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=force
+CloseApplicationsFilter=*.exe,*.dll,*.pyd
+RestartApplications=no
+; nearly one-click: no folder / start-menu / ready / finished pages – Moosi starts right after installing
+DisableDirPage=auto
+DisableProgramGroupPage=yes
+DisableReadyPage=yes
+DisableFinishedPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
@@ -46,7 +53,8 @@ Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; always start Moosi after installing – first install and the silent one-click update from inside the app
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser
 
 ; User data (settings, statistics, clips) stays in %APPDATA%\JungleCoach and survives updates/uninstall.
 
