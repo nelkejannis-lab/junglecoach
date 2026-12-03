@@ -461,7 +461,7 @@ def render_image(m, W=300, fonts=None, item_icon=None, bg_opacity=0.72, move=Fal
     return out.resize((int(W * scale), int(H / SS)), Image.LANCZOS)
 
 
-def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, notes=""):
+def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, notes="", quests=None):
     """Tab view: your own focus notes (sticky note) + item icons of your build; click an item to make it the
     'next item' in the overlay. Returns (RGBA image, [(x0, y0, x1, y1, item_id)] click areas in image pixels)."""
     from PIL import Image, ImageDraw
@@ -472,6 +472,8 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
     rows_n = (len(choices) + cols - 1) // cols if choices else 0
     name_h = 30 * k
     Wp = int(2 * pad + max(cols, 3) * tile + (max(cols, 3) - 1) * gap)
+    if quests:
+        Wp = max(Wp, int(330 * k))
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
     note_lines = []
     for para in (notes or "").strip().splitlines()[:8]:
@@ -481,6 +483,9 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
     note_lines = note_lines[:10]
     line_h = probe.textbbox((0, 0), "Äg", font=F["body"])[3] + 5 * k
     note_h = (36 * k + len(note_lines) * line_h + 14 * k) if note_lines else 0
+    quests = quests or []
+    q_row = 46 * k
+    q_h = (34 * k + len(quests) * q_row + 8 * k) if quests else 0
     t = {"de": ("Nächstes Item wählen", "Tab halten · Item anklicken"), "en": ("Choose next item", "Hold Tab · click an item")}[lang]
     # title + hint side by side only if they fit; otherwise the hint goes on its own line (no overlap with 2-3 items)
     two_lines = probe.textlength(t[0], font=F["bodyb"]) + probe.textlength(t[1], font=F["cap"]) + 16 * k > Wp - 2 * pad
@@ -489,12 +494,38 @@ def render_picker(choices, current_id, icons, scale=1.0, lang="de", fonts=None, 
     why_lines = _wrap(probe, _why_en(sel_c.get("why") or "", lang), F["cap"], Wp - 2 * pad - 24 * k)[:3] if sel_c and sel_c.get("why") else []
     cap_h = probe.textbbox((0, 0), "Äg", font=F["cap"])[3] + 4 * k
     why_h = (30 * k + len(why_lines) * cap_h + 12 * k) if why_lines else 0
-    Hp = int(pad + note_h + (pad if note_lines and choices else 0) + head + rows_n * (tile + name_h) + max(0, rows_n - 1) * gap + (pad if choices else 0)
+    Hp = int(pad + q_h + (pad if quests and (note_lines or choices) else 0) + note_h + (pad if note_lines and choices else 0) + head + rows_n * (tile + name_h) + max(0, rows_n - 1) * gap + (pad if choices else 0)
              + (why_h + pad if why_lines else 0))
     im = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, Wp - 1, Hp - 1], 24 * k, fill=_rgb("#1c1c1e", 235), outline=_rgb("#ffffff", 40), width=max(1, int(k)))
     y = pad
+    if quests:   # your 3 tracked tasks: progress (last 5 ranked games) + this game's live value
+        d.rounded_rectangle([pad, y, Wp - pad, y + q_h], 16 * k, fill=_rgb("#a78bfa", 30), outline=_rgb("#a78bfa", 110), width=max(1, int(k)))
+        d.text((pad + 14 * k, y + 11 * k), {"de": "DEINE AUFGABEN", "en": "YOUR TASKS"}[lang], font=F["capb"], fill=_rgb("#c4b5fd"))
+        yy = y + 34 * k
+        for q in quests:
+            lbl = q["label"]
+            while d.textlength(lbl, font=F["bodyb"]) > Wp - 2 * pad - 120 * k and len(lbl) > 6:
+                lbl = lbl[:-2].rstrip() + "…" if not lbl.endswith("…") else lbl[:-3].rstrip() + "…"
+            d.text((pad + 14 * k, yy), lbl, font=F["bodyb"], fill=_rgb("#ffffff"))
+            # dots: last 5 games
+            res = (q.get("results") or [])[-5:]
+            dx = Wp - pad - 14 * k - 5 * 16 * k
+            for i in range(5):
+                x0 = dx + i * 16 * k
+                box = [x0, yy + 3 * k, x0 + 12 * k, yy + 15 * k]
+                if i < len(res):
+                    d.rounded_rectangle(box, 4 * k, fill=_rgb("#34d399" if res[i] else "#f87171", 220))
+                else:
+                    d.rounded_rectangle(box, 4 * k, outline=_rgb("#ffffff", 70), width=max(1, int(k)))
+            sub = f"{q['target_txt']} · {q.get('hits', 0)}/3"
+            if q.get("live") is not None:
+                sub += {"de": " · jetzt: ", "en": " · now: "}[lang] + str(q["live"])
+            d.text((pad + 14 * k, yy + 21 * k), sub, font=F["cap"],
+                   fill=_rgb("#34d399") if q.get("live_ok") else _rgb(A_ORANGE) if q.get("live_ok") is False else _rgb("#ebebf5", 170))
+            yy += q_row
+        y += q_h + pad
     if note_lines:   # sticky note
         d.rounded_rectangle([pad, y, Wp - pad, y + note_h], 16 * k, fill=_rgb("#fde68a", 235))
         d.text((pad + 14 * k, y + 11 * k), {"de": "DEINE NOTIZEN", "en": "YOUR NOTES"}[lang], font=F["capb"], fill=_rgb("#78350f"))
@@ -931,12 +962,13 @@ def run(url, cfg):
     pick_win.bind("<Button-1>", on_pick)
 
     def draw_picker():
-        key = (json.dumps(st["choices"], sort_keys=True), st["cur"], st["size"], st["lang"], st.get("notes", ""))
-        if key == st["pkey"] or not (st["choices"] or st.get("notes")):
+        key = (json.dumps(st["choices"], sort_keys=True), st["cur"], st["size"], st["lang"], st.get("notes", ""),
+               json.dumps(st.get("quests") or [], sort_keys=True))
+        if key == st["pkey"] or not (st["choices"] or st.get("notes") or st.get("quests")):
             return
         st["pkey"] = key
         im, rects = render_picker(st["choices"], st["cur"], icon, base_scale * st["size"], st["lang"], fonts_for(st["size"]),
-                                  st.get("notes", ""))
+                                  st.get("notes", ""), st.get("quests") or [])
         st["pimg"], st["prects"] = im, rects
         if st["pshown"]:
             place_picker()
@@ -981,7 +1013,7 @@ def run(url, cfg):
 
     def apply_visibility():
         tab = bool(win and ctypes.windll.user32.GetAsyncKeyState(0x09) & 0x8000)  # Tab held (like the scoreboard)
-        pwant = tab and st["has"] and st["visible"] and (bool(st["choices"]) or bool(st.get("notes"))) and st["pimg"] is not None and not st["move"]
+        pwant = tab and st["has"] and st["visible"] and (bool(st["choices"]) or bool(st.get("notes")) or bool(st.get("quests"))) and st["pimg"] is not None and not st["move"]
         if pwant and not st["pshown"]:
             st["pshown"] = True
             if win:   # always mapped: just make it clickable, on top and visible
@@ -1093,6 +1125,9 @@ def run(url, cfg):
             lang = "en" if state.get("lang") == "en" else "de"
             if (state.get("notes") or "") != st.get("notes", ""):
                 st["notes"], st["pkey"] = state.get("notes") or "", None
+            qs = ((state.get("live") or {}).get("quests")) or []
+            if qs != st.get("quests", []):
+                st["quests"], st["pkey"] = qs, None
             snd, rmd = state.get("sound") or {}, state.get("remind") or {}
             # the ping also drives the reminder card, so it runs when either the sound or the reminder is on
             due = sound_due({**snd, "on": bool(snd.get("on")) or bool(rmd.get("on"))}, state.get("live"), st.setdefault("snd", {}))

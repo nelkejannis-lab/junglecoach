@@ -169,3 +169,40 @@ def _view(q):
     return {**{k: q[k] for k in ("id", "metric", "label", "title", "level", "target_txt", "why", "tip", "tip_en", "status")},
             "level_name": LEVEL_NAME[q["level"]], "hits": sum(1 for r in window if r["ok"]),
             "results": window, "games": len(q["results"]), "xp": q.get("xp", 100 * q["level"]), "done_at": q.get("done_at")}
+
+
+def current(account, directory=None):
+    """Active tasks without re-evaluating (for the in-game Tab window)."""
+    with _LOCK:
+        d = _load(account, directory)
+    return [_view(q) | {"higher": q["higher"], "target": q["target"]} for q in d.get("active", [])]
+
+
+def live_value(q, live, store):
+    """This game's live value for a task, where the Live Client API has it. Returns (text, ok or None)."""
+    from .coach import _fmt
+    t = live.get("_t") or 0
+    if t + 5 < store.get("last_t", 0):   # game clock went back = a new game
+        store.clear()
+    store["last_t"] = max(t, store.get("last_t", 0))
+    m = q["metric"]
+    try:
+        k, dth, a = (int(x) for x in str(live.get("my_kda") or "0/0/0").split("/"))
+    except ValueError:
+        k = dth = a = 0
+    if m in ("deaths",):
+        v = dth
+    elif m in ("cs10", "jcs10"):
+        cs = live.get("my_cs") or 0
+        if t < 600:   # on the way to 10 min: projection
+            v = round(cs / max(t, 60) * 600) if t > 90 else None
+        else:
+            if "cs10" not in store:   # first look after 10:00 in this game
+                store["cs10"] = cs
+            v = store["cs10"]
+    else:
+        return None, None
+    if v is None:
+        return None, None
+    ok = v >= q["target"] if q["higher"] else v <= q["target"]
+    return _fmt(m, v), ok

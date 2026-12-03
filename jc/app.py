@@ -1146,6 +1146,18 @@ def make_handler(gd, cfg, lcu):
                     lv = STATE.get("live")
                     small = {"hud": lv.get("hud"), "game_time": lv.get("game_time"), "cs_per_min": lv.get("cs_per_min"),
                              "t": lv.get("_t"), "deaths": lv.get("deaths"), "dead": lv.get("dead")} if lv else None
+                try:   # tracked tasks for the Tab window (+ live value of this game where possible)
+                    from . import quests as _q
+                    qs = _q.current(ranked.ACTIVE.get("account") or cfg.get("riot_id", ""))
+                    out_q = []
+                    for q in qs[:3]:
+                        lv_txt, lv_ok = _q.live_value(q, lv or {}, OVERLAY.setdefault("qlive", {})) if lv else (None, None)
+                        out_q.append({"label": q["label"], "target_txt": q["target_txt"], "hits": q["hits"], "results": [r["ok"] for r in q["results"]],
+                                      "live": lv_txt, "live_ok": lv_ok, "level": q["level"]})
+                    if small is not None:
+                        small["quests"] = out_q
+                except Exception:  # noqa: BLE001
+                    pass
                 if small and small.get("hud") and time.time() - OVERLAY.get("clip_flash", 0) < 3:
                     small["hud"] = {**small["hud"], "now": {"text": "Clip saved – it shows up in Analyse after the game" if i18n.LANG["code"] == "en"
                                                             else "Clip gespeichert – kommt nach dem Game in die Analyse", "tone": "good"}}

@@ -43,5 +43,25 @@ class QuestTest(unittest.TestCase):
             self.assertEqual(v2["just_done"], [])
 
 
+    def test_tab_window_live_values(self):
+        with tempfile.TemporaryDirectory() as d:
+            quests.update("a#1", PLAN, [], _fmt, directory=d, now=900)
+            cur = quests.current("a#1", directory=d)
+        cs, de = cur[0], cur[1]
+        store = {}
+        self.assertEqual(quests.live_value(de, {"_t": 900, "my_kda": "2/7/3"}, store), ("7", False))
+        txt, ok = quests.live_value(cs, {"_t": 300, "my_cs": 30}, store)   # 30 CS at 5 min -> ~60 at 10
+        self.assertEqual(txt, "60")
+        self.assertTrue(ok)
+        quests.live_value(cs, {"_t": 600, "my_cs": 52}, store)
+        self.assertEqual(quests.live_value(cs, {"_t": 900, "my_cs": 90}, store)[0], "52")   # frozen at 10:00
+        self.assertEqual(quests.live_value(cur[2], {"_t": 900}, store), (None, None))      # not in live data
+        from jc import overlay
+        from PIL import Image
+        im, _ = overlay.render_picker([], None, lambda i: Image.new("RGBA", (64, 64)), 1.0, "de", None, "",
+                                      [dict(q, results=[True], live="7", live_ok=False) for q in cur])
+        self.assertGreater(im.size[1], 100)
+
+
 if __name__ == "__main__":
     unittest.main()
