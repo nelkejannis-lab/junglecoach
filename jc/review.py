@@ -232,6 +232,14 @@ def _board(match, puuid):
         return None
 
 
+def _hl(match, timeline, puuid):
+    try:
+        from .lernen import highlights
+        return highlights(match, timeline, puuid)
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _tl_stats(match, timeline, me):
     """First clear, gold diff @10, ganks before 14 – compared with the crawler's benchmarks per champion/elo."""
     try:
@@ -281,10 +289,10 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
     known = {}
     for g in (prev or {}).get("games", []):
         lv = ((g.get("deep") or {}).get("learnings") or {"v": 3}).get("v", 0)
-        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5 and lv >= 3 and "board" in g:  # older analyses are redone once (learning loop)
+        if g.get("match_id") and g.get("stats") and (g.get("deep") or {}).get("v", 1) >= 5 and lv >= 3 and "highlights" in g:  # older analyses are redone once (learning loop)
             known[g["match_id"]] = ("jg", g)
     for g in (prev or {}).get("other_games", []):
-        if g.get("match_id") and "learnings" in g and "board" in g and (g["learnings"] is None or g["learnings"].get("v", 0) >= 3):   # redo once for the learning loop
+        if g.get("match_id") and "learnings" in g and "highlights" in g and (g["learnings"] is None or g["learnings"].get("v", 0) >= 3):   # redo once for the learning loop
             known[g["match_id"]] = ("other", g)
     games, others = [], []
     new_ids = [m for m in ids if m not in known]
@@ -323,7 +331,7 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
                            "kda": f"{me['kills']}/{me['deaths']}/{me['assists']}", "game_start": start,
                            "duration": info.get("gameDuration", 0), "stats": stats,
                            "enemy": opp["championName"] if opp else "?", "learnings": learn,
-                           "deaths": _deaths(m, tl_o, puuid), "board": _board(m, puuid),
+                           "deaths": _deaths(m, tl_o, puuid), "board": _board(m, puuid), "highlights": _hl(m, tl_o, puuid),
                            "queue": info.get("queueId", 0)})
             continue
         tl = api.get(f"/lol/match/v5/matches/{mid}/timeline")
@@ -336,6 +344,7 @@ def run(api_key, platform, riot_id, count=30, queue=None, progress=None, prev=No
             r["role"] = "JUNGLE"
             r["deaths"] = _deaths(m, tl, puuid)
             r["board"] = _board(m, puuid)
+            r["highlights"] = _hl(m, tl, puuid)
             r["queue"] = info.get("queueId", 0)
             games.append(r)
     newest = lambda g: -(g.get("game_start") or (g.get("deep") or {}).get("game_start") or 0)

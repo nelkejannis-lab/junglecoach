@@ -954,6 +954,9 @@ def attach_clips(games, sessions):
         if best and abs(best["start_wall"] - g.get("game_start", 0)) < 600:
             g["session_id"], g["clips"] = best["id"], best["clips"]
             enrich_clips(g["clips"], g.get("deaths") or [])
+            good = [h for h in g.get("highlights") or [] if h.get("good") and (h.get("wp") or 0) >= 3]
+            if good and not any(c.get("type") == "highlight" for c in best["clips"]):
+                threading.Thread(target=recorder.add_highlight_clips, args=(best["id"], good), daemon=True).start()
 
 
 def enrich_clips(clips, deaths):
@@ -999,6 +1002,15 @@ def poll_login(cfg, base, lid, tries=100):
             return
 
 
+def _q_rule(account, lang):
+    try:
+        from . import lernen
+        r = lernen.active_rule(account)
+        return ((r.get("text_en") if lang == "en" else r.get("text")) or "")[:110] if r else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _remind_points(oc, lang):
     """The 3 points of the in-game ping reminder: your own text if you wrote some, otherwise the learnings of
     your latest analysed game (German or English)."""
@@ -1006,6 +1018,16 @@ def _remind_points(oc, lang):
     if own:
         return own[:3]
     rv = STATE.get("review") or {}
+    rule_txt = None
+    try:   # your own if-then rule from the 2-minute review always comes first
+        from . import lernen
+        r = lernen.active_rule(rv.get("account") or "")
+        if r:
+            rule_txt = (r.get("text_en") if lang == "en" else r.get("text"))[:90]
+    except Exception:  # noqa: BLE001
+        pass
+    if rule_txt:
+        own = [rule_txt]
     games = [(g.get("game_start") or 0, (g.get("deep") or {}).get("learnings")) for g in rv.get("games") or []]
     games += [(g.get("game_start") or 0, g.get("learnings")) for g in rv.get("other_games") or []]
     for _, lrn in sorted(games, key=lambda x: -x[0]):
@@ -1017,8 +1039,8 @@ def _remind_points(oc, lang):
                     txt = txt.replace(pre, "")
                 txt = txt.split(". ")[0].rstrip(".")[:90]   # the first sentence fits a glance in game
                 out.append(txt[:1].upper() + txt[1:])
-            return out
-    return []
+            return (own + out)[:3]
+    return own[:3]
 
 
 def make_handler(gd, cfg, lcu):
@@ -1156,6 +1178,9 @@ def make_handler(gd, cfg, lcu):
                                       "live": lv_txt, "live_ok": lv_ok, "level": q["level"]})
                     if small is not None:
                         small["quests"] = out_q
+                        r_ = _q_rule(ranked.ACTIVE.get("account") or cfg.get("riot_id", ""), i18n.LANG["code"])
+                        if r_:
+                            small["rule"] = r_
                 except Exception:  # noqa: BLE001
                     pass
                 if small and small.get("hud") and time.time() - OVERLAY.get("clip_flash", 0) < 3:
@@ -1369,6 +1394,18 @@ def make_handler(gd, cfg, lcu):
                 safe["riot_api_key"] = ""
                 safe["server_url"] = cfg.get("server_url", "")
                 return self._send(200, safe)
+            if self.path == "/api/learn":   # the learning loop for the Coach page
+                from . import lernen
+                with LOCK:
+                    rv = STATE.get("review") or {}
+                games = sorted([g for g in (rv.get("games") or []) + (rv.get("other_games") or []) if is_ranked(g)],
+                               key=lambda g: -(g.get("game_start") or 0))
+                acc = rv.get("account") or cfg.get("riot_id", "")
+                try:
+                    rec = ranked.summary(ranked.load_history(acc)).get("recent") or []
+                except Exception:  # noqa: BLE001
+                    rec = []
+                return self._send(200, lernen.state(acc, games, rec))
             if self.path.startswith("/api/ranks?"):
                 qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 ids = [x for x in (qs.get("ids", [""])[0]).split(",") if x]
@@ -1459,6 +1496,24 @@ def make_handler(gd, cfg, lcu):
         def do_POST(self):
             if not self._remote_ok():
                 return
+            if self.path in ("/api/learn/review", "/api/learn/card"):
+                from . import lernen
+                b = self._body()
+                with LOCK:
+                    rv = STATE.get("review") or {}
+                acc = rv.get("account") or cfg.get("riot_id", "")
+                with lernen._LOCK:
+                    data = lernen.load(acc)
+                    if self.path == "/api/learn/review":
+                        g = next((x for x in (rv.get("games") or []) + (rv.get("other_games") or []) if x.get("match_id") == b.get("match_id")), None)
+                        item = lernen.review_item(g) if g else None
+                        if not item:
+                            return self._send(404, {"error": "Game nicht gefunden"})
+                        res = {"rule": lernen.submit_review(data, item, int(b.get("option", -1)))}
+                    else:
+                        res = lernen.answer_card(data, b.get("id"), b.get("type")) or {"error": "Karte nicht gefunden"}
+                    lernen.save(acc, data)
+                return self._send(200, res)
             if self.path == "/api/accounts/check":
                 b = self._body()
                 return self._send(200, check_account(cfg, (b.get("rid") or "").strip(), b.get("plat")))

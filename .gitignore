@@ -11,3 +11,8 @@ review_cache.json
 ios/build/
 ios/Payload/
 ios/*.xcodeproj/
+lernen/
+quests/
+learning/
+review_*.json
+history/

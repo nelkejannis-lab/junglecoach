@@ -250,5 +250,23 @@ class UiSmokeTests(unittest.TestCase):
         pg.close()
 
 
+    def test_two_minute_review_creates_rule(self):
+        import shutil, os
+        from jc import lernen, paths
+        pg, errs = self.page("de")
+        pg.evaluate("go('coach')")
+        pg.wait_for_timeout(2000)
+        self.assertIn("2-MINUTEN-REVIEW", pg.inner_text("#main").upper())
+        pg.evaluate("openReview()")
+        pg.wait_for_timeout(500)
+        pg.click(".rv-opt >> nth=0")
+        pg.wait_for_timeout(1500)
+        self.assertIn("DEINE REGEL", pg.inner_text(".rv-card").upper())
+        self.assertTrue(lernen.active_rule(app.STATE["review"].get("account") or ""))
+        shutil.rmtree(os.path.join(paths.DATA_DIR, "lernen"), ignore_errors=True)
+        self.assertEqual(errs, [])
+        pg.close()
+
+
 if __name__ == "__main__":
     unittest.main()

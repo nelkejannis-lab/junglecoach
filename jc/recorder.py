@@ -3,6 +3,7 @@
 Same principle as Outplayed / Insights Capture: plain screen recording, nothing touches the game.
 Mistake events come from the official Live Client API (your deaths, lost objectives, ganks).
 """
+import threading
 import json
 import os
 import shutil
@@ -375,7 +376,7 @@ def cut_clips(full, mistakes, g0, out_dir, exe=None):
     for i, m in enumerate(sorted(mistakes, key=lambda x: x["t"]), 1):
         start = max(0.0, m["t"] - g0 - m.get("pre", 20))
         dur = m.get("pre", 20) + m.get("post", 6)
-        name = f"{i:02d}_{_fmt(m['t']).replace(':', '-')}_{m['type']}.mp4"
+        name = f"{'h' if m.get('type') == 'highlight' else ''}{i:02d}_{_fmt(m['t']).replace(':', '-')}_{m['type']}.mp4"
         path = os.path.join(out_dir, name)
         r = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{start:.2f}", "-i", full,
                             "-t", str(dur), "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-g", "30",
@@ -434,3 +435,34 @@ def list_sessions(limit=20):
             out.append({"id": s["id"], "start_wall": s["start_wall"], "champion": s.get("champion"),
                         "clips": s["clips"]})
     return out
+
+
+_HL_LOCK = threading.Lock()
+
+
+def add_highlight_clips(sid, moments):
+    """Smart highlights: cuts the big good moments (found later in Riot's timeline) from the kept full
+    recording and adds them to the session. Runs once per session."""
+    if not sid or "/" in sid or "\\" in sid:
+        return False
+    p = os.path.join(REC_DIR, sid, "session.json")
+    with _HL_LOCK:
+        if not os.path.exists(p):
+            return False
+        with open(p, encoding="utf-8") as f:
+            s = json.load(f)
+        if s.get("hl_done") or not s.get("full") or not os.path.exists(s["full"]):
+            return False
+        have = {round(c.get("t", -99)) for c in s.get("clips", [])}
+        todo = [{"t": m["t"], "type": "highlight", "title": m.get("label", "Highlight"), "title_en": m.get("label_en"),
+                 "why": (f"+{m['wp']:.1f} % Siegchance" if m.get("wp") is not None else ""),
+                 "why_en": (f"+{m['wp']:.1f} % win chance" if m.get("wp") is not None else ""), "pre": 15, "post": 6}
+                for m in moments if all(abs(m["t"] - h) > 8 for h in have)][:4]
+        new = cut_clips(s["full"], todo, s["game_time_at_start"], s["dir"]) if todo else []
+        for c in new:   # keep numbering unique next to the mistake clips
+            c["highlight"] = True
+        s["clips"] = sorted(s.get("clips", []) + new, key=lambda c: c.get("t", 0))
+        s["hl_done"] = True
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(s, f, ensure_ascii=False, indent=1)
+        return bool(new)

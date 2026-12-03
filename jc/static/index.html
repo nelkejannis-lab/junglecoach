@@ -752,6 +752,20 @@ aside, aside:hover { align-self:stretch !important; max-height:none !important; 
 aside, aside:hover { width:212px !important; }
 .shell > main, .rail { height:calc(100vh - 28px) !important; }
 .rsee, .radd, .rfr button, .rail button { border-radius:8px !important; box-shadow:none !important; }
+.rv-card{max-width:720px}.rv-head{display:flex;justify-content:space-between;align-items:center;padding:18px 22px 0}.rv-head .btn{padding:6px 12px}
+.rv-vid{display:block;width:calc(100% - 44px);margin:14px 22px 0;border-radius:10px;background:#000;max-height:360px}.rv-noclip{margin:14px 22px 0;padding:18px;border:1px dashed var(--line);border-radius:10px;color:var(--sec)}
+.rv-ctx{padding:10px 22px 0;font-size:13px;color:var(--sec)}.rv-q{padding:6px 22px 0;margin:6px 0 0;font-size:18px}
+.rv-opts{display:grid;gap:8px;padding:12px 22px 22px}.card .rv-opts{padding:12px 0 0}.rv-card .rv-opts{padding:12px 22px 22px}.rv-opt{text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:inherit;font-weight:600;cursor:pointer}
+.rv-opt:hover{border-color:var(--acc)}.rv-opt.okopt{color:var(--sec);font-weight:500}.rv-opt.right{border-color:var(--green);background:rgba(76,195,138,.12)}
+.rv-rule{padding:16px 22px 24px}.rv-rule p,.rule-txt{font-size:17px;font-weight:700;margin:6px 0 10px;border-left:3px solid var(--acc);padding-left:12px}
+.lrn-cta{display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:inset 3px 0 0 var(--acc) !important}.lrn-cta b{display:block;margin:4px 0 2px}
+.pat{display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr);gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--sep)}.pat.top .pat-l b{color:var(--orange)}
+.pat-l{display:flex;flex-direction:column}.pat-n{display:flex;flex-direction:column;align-items:flex-end;font-size:14px}.pat-n small{font-size:11.5px;color:var(--sec)}
+.spark{display:flex;align-items:flex-end;gap:2px;height:24px}.spark i{width:5px;background:var(--sec);opacity:.7;border-radius:1px}.spark i.z{opacity:.2}
+.pat-wp{margin-top:10px;padding-top:10px;border-top:1px solid var(--sep)}
+.wk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.wk div{display:flex;flex-direction:column}.wk b{font-size:22px}.wk small{color:var(--sec);font-size:12px}
+.hls{display:grid;gap:6px}.hl{display:grid;grid-template-columns:48px 1fr 70px 40px;gap:10px;align-items:center;padding:8px 12px;border-radius:8px;background:var(--card2);border:1px solid var(--line)}
+.hl.good{box-shadow:inset 3px 0 0 var(--green)}.hl.bad{box-shadow:inset 3px 0 0 var(--red)}
 </style></head>
 <body>
 <div class="scene"><i></i><i></i><i></i></div>
@@ -861,8 +875,8 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dat
 function go(v) {
   view = v; document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("act", x.dataset.v === v));
   if (v === "settings") { loadAccount(); ovSet({}); recSet({}); loadMyProfile(); PK = {}; profMsg = ""; poolSel = null; poolQ = ""; if (!champList.length) loadChampList().then(poolRefresh); }
-  if (v === "profile" && !profData && !profLoading) loadProfile(); if (v === "ranked") loadRanked(); if (v === "meta") { loadMeta(); loadTier(); } if (v === "settings") loadCfg(); if (v === "analyse") { loadSessions(); loadReviewData(); } if ((v === "select" || v === "coach") && !reviewData) loadReviewData(); if (v === "select" && !cfgData) loadCfg();
-  if (v === "coach") loadCoach();
+  if (v === "profile" && !profData && !profLoading) loadProfile(); if (v === "ranked") loadRanked(); if (v === "meta") { loadMeta(); loadTier(); } if (v === "settings") loadCfg(); if (v === "analyse") { loadSessions(); loadReviewData(); } if ((v === "select" || v === "coach") && !reviewData) loadReviewData(); if (v === "select" && !cfgData) loadCfg(); if (v === "select" && !learnData) loadLearn();
+  if (v === "coach") { loadCoach(); loadLearn(); }
   if (!acctData && v !== "settings") loadAccts();
   if (v === "friends") { loadFriends(); if (friendView) friendCoachLoad(friendView); }
   render();
@@ -1348,10 +1362,12 @@ function briefingCard() {
   const L = last ? ((last.deep && last.deep.learnings) || last.learnings) : null;
   const lessons = L ? (L.lessons || []).filter(l => l.kind !== "keep").slice(0, 3) : [];
   const dth = last && (last.deaths || []).filter(d => d.severity === 3)[0];
-  if (!lessons.length && !dth) return "";
+  if (!lessons.length && !dth && !(learnData && learnData.rule)) return "";
   const pts = lessons.map(l => T(l, "text"));
+  const rule = learnData && learnData.rule;
+  if (rule) pts.unshift((en ? "Your rule: " : "Deine Regel: ") + T(rule, "text"));
   if (dth && pts.length < 3) pts.push(en ? dth.lesson_en : dth.lesson);
-  return card("Vor dem nächsten Game", (en ? "From your last game" : "Aus deinem letzten Game") + ` · ${esc(last.champion)} ${last.win ? (en ? "win" : "Sieg") : (en ? "loss" : "Niederlage")}`,
+  return card("Vor dem nächsten Game", (last ? (en ? "From your last game" : "Aus deinem letzten Game") + ` · ${esc(last.champion)} ${last.win ? (en ? "win" : "Sieg") : (en ? "loss" : "Niederlage")}` : (en ? "Your rule" : "Deine Regel")),
     `<div class="brief">${pts.slice(0, 3).map((t, i) => `<div class="brief-i"><span class="lrn-n">${i + 1}</span><p>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</p></div>`).join("")}</div>
      <p class="small muted" style="margin-top:10px">${en ? "These points also pop up in game on a ping when the reminder is on (Settings → In-Game)." : "Diese Punkte ploppen auch im Spiel beim Ping auf, wenn die Erinnerung an ist (Einstellungen → In-Game)."}</p>`, true);
 }
@@ -1682,6 +1698,13 @@ function boardCard(g) {
      ${mine && opp ? `<div class="bcmps">${cmp("Kills", mine.kills, opp.kills)}${cmp("Gold", mine.gold, opp.gold)}${cmp(en ? "Damage" : "Schaden", mine.dmg, opp.dmg)}${cmp(en ? "Vision" : "Sicht", mine.vis, opp.vis)}</div>
      <div class="bobj">${OBJ.map(([k, lab]) => `<div><b>${mine.obj[k] || 0}<span class="muted"> : ${opp.obj[k] || 0}</span></b><small>${lab}</small></div>`).join("")}</div>` : ""}`, true);
 }
+function highlightsCard(g) {   // smart highlights: biggest win-probability swings, good and bad, with clips where recorded
+  const H = g.highlights || []; if (!H.length) return "";
+  const en = LANG === "en", clip = t => (g.clips || []).find(c => Math.abs((c.t || 0) - t) < 10);
+  return card(en ? "Key moments" : "Schlüsselmomente", en ? "Biggest win-chance swings of this game – good and bad." : "Die größten Siegchance-Schwünge dieses Games – gute und schlechte.",
+    `<div class="hls">${H.map(h => { const c = clip(h.t); return `<div class="hl ${h.good ? "good" : "bad"}"><b>${mmss(h.t)}</b><span>${esc(en ? h.label_en : h.label)}</span>
+      <span class="${h.wp >= 0 ? "green" : "red"}">${h.wp >= 0 ? "+" : ""}${h.wp.toFixed(1)} %</span>${c && g.session_id ? `<a class="small" href="#" onclick='selClip={sid:${JSON.stringify(g.session_id)},file:${JSON.stringify(c.file)}};render();return false'>Clip</a>` : "<span></span>"}</div>`; }).join("")}</div>`, true);
+}
 function deathsCard(g) {   // every role: where you died, how many enemies, what it cost + the clip
   const D = g.deaths || [], en = LANG === "en", clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 8);
   if (!D.length && !g.clips) return "";
@@ -1941,7 +1964,7 @@ function gamesPanel(r) {
   const g = all[selGame];
   return `<div class="card wide an-split"><div class="an-list">${list}
       ${pages > 1 ? `<div class="pager"><button class="btn sec" ${anPage ? "" : "disabled"} onclick="anPage--;render()">‹</button><span class="small muted">${LANG === "en" ? "Page" : "Seite"} ${anPage + 1} / ${pages}</span><button class="btn sec" ${anPage < pages - 1 ? "" : "disabled"} onclick="anPage++;render()">›</button></div>` : ""}</div>
-    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g ? gameStatsCard(g) + boardCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") + deathsCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
+    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g ? gameStatsCard(g) + boardCard(g) + highlightsCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") + deathsCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
 }
 function renderAnalyse() {
   const r = reviewData;
@@ -2064,7 +2087,7 @@ function renderCoach() {
       <div><div class="big">Analysiere deine Games …</div><p class="muted">${rs.done || 0} von ${rs.total || "?"} Games · ${esc(rs.account || "")}</p>
       <p class="small muted">Jungle-Games werden mit Zeitverlauf (Pfade, Tode, Objectives) analysiert, andere Rollen mit allen Detailwerten. Dauert 1–2 Minuten.</p></div></div>`, true));
   if (!c.ready) return page("Dein <span class='g'>Coach</span>".replace(/<[^>]+>/g, ""), "Persönliche Schwerpunkte, Konstanz und Tilt-Muster – aus deinen echten Games, verglichen mit Spielern deines Champions und Elos.",
-    goalsCard() + card("", "", empty("🧠", "Noch kein Coaching-Plan", `<p>${esc(c.reason)}</p><button class="btn" onclick="go('analyse');loadReview()">Jetzt Games analysieren</button>`), true));
+    learnCards() + goalsCard() + card("", "", empty("🧠", "Noch kein Coaching-Plan", `<p>${esc(c.reason)}</p><button class="btn" onclick="go('analyse');loadReview()">Jetzt Games analysieren</button>`), true));
   return coachBody(c);
 }
 function progCard(p) {
@@ -2100,6 +2123,71 @@ function pcRecap() {
       <div class="stat"><b class="${lp >= 0 ? "green" : "red"}">${lp > 0 ? "+" : ""}${lp}</b><span>LP heute</span></div>
       <div class="stat"><b>${sm.streak > 0 ? sm.streak + "× W" : sm.streak < 0 ? -sm.streak + "× L" : "–"}</b><span>Serie</span></div></div>
       <p class="small" style="margin:10px 0 0">${esc(say)}</p></div></div>`, true);
+}
+// ---- learning loop: 2-minute review -> own rule -> checked in the next games; patterns with proof; repetition
+let learnData = null, rv = {open: false};
+async function loadLearn() { try { learnData = await getJson("/api/learn"); } catch (e) { learnData = null; } render(); }
+const clipUrl = c => `/clips/${encodeURIComponent(c.session_id)}/${encodeURIComponent(c.file)}`;
+const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+function openReview(item) { rv = {open: true, item: item || (learnData && learnData.review), step: 0, rule: null}; if (!rv.item) rv.open = false; render(); }
+async function answerReview(i) {
+  rv.step = 1; render();
+  try { const r = await (await fetch("/api/learn/review", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({match_id: rv.item.match_id, option: i})})).json();
+    rv.rule = r.rule; rv.step = 2; } catch (e) { rv.step = 2; rv.err = e.message; }
+  try { const pg = state.postgame; if (pg && pg.match_id === rv.item.match_id) pgClose(); } catch (e) {}
+  loadLearn();
+}
+function reviewModal() {
+  const it = rv.item, en = LANG === "en", T = (x, k) => (en && x[k + "_en"]) || x[k];
+  let body;
+  if (rv.step === 2) body = rv.rule ? `<div class="rv-rule"><div class="pg-h">${en ? "Your rule for the next games" : "Deine Regel für die nächsten Games"}</div><p>${esc(T(rv.rule, "text"))}</p>
+      <div class="small muted">${en ? "Moosi shows it in champ select, in the Tab window and on the ping – and checks after every ranked game whether this death type happened again." : "Moosi zeigt sie im Champ Select, im Tab-Fenster und beim Ping – und prüft nach jedem Ranked-Game, ob dieser Tod-Typ wieder passiert ist."}</div></div>`
+      : `<p class="muted">${en ? "Okay – no new rule. The clip still comes back later as a short quiz." : "Okay – keine neue Regel. Der Clip kommt später trotzdem als kurzes Quiz wieder."}</p>`;
+  else body = `${it.clip ? `<video class="rv-vid" src="${clipUrl(it.clip)}" controls autoplay muted playsinline></video>` : `<div class="rv-noclip">${en ? "No clip for this game (recording off)." : "Kein Clip für dieses Game (Aufnahme aus)."}</div>`}
+      <div class="rv-ctx"><b>${mmss(it.t)}</b> · ${esc(T(it, "label"))} · ${esc(T(it, "context") || "")}${it.enemies ? ` · ${it.enemies} ${en ? "enemies" : "Gegner"}` : ""}${it.wp != null ? ` · <span class="red">${it.wp.toFixed(1)} % ${en ? "win chance" : "Siegchance"}</span>` : ""}</div>
+      <h3 class="rv-q">${esc(T(it, "question"))}</h3>
+      <div class="rv-opts">${it.options.map((o, i) => `<button class="rv-opt ${o.ok ? "okopt" : ""}" ${rv.step === 1 ? "disabled" : ""} onclick="answerReview(${o.ok ? -1 : i})">${esc(T(o, "text"))}</button>`).join("")}</div>`;
+  return `<div class="mmodal pgm" onclick="if(event.target===this){rv.open=false;render()}"><div class="card pg-card rv-card">
+    <div class="rv-head"><span class="pg-k">${en ? "2-MINUTE REVIEW" : "2-MINUTEN-REVIEW"} · ${esc(it.champion || "")}</span><button class="btn sec" onclick="rv.open=false;render()">${rv.step === 2 ? (en ? "Done" : "Fertig") : (en ? "Later" : "Später")}</button></div>
+    ${body}</div></div>`;
+}
+let cardAns = null;
+async function answerCard(id, type) {
+  try { cardAns = await (await fetch("/api/learn/card", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id, type})})).json(); cardAns.id = id; }
+  catch (e) { cardAns = {error: e.message, id}; }
+  render(); setTimeout(() => { cardAns = null; loadLearn(); }, 2600);
+}
+const spark = (series, max) => `<span class="spark">${series.map(v => `<i style="height:${Math.max(2, 22 * v / Math.max(1, max))}px" class="${v ? "" : "z"}"></i>`).join("")}</span>`;
+function learnCards() {
+  const L = learnData; if (!L) return "";
+  const en = LANG === "en", T = (x, k) => (en && x[k + "_en"]) || x[k];
+  let h = "";
+  if (L.review) h += `<div class="card wide lrn-cta"><div><div class="pg-k">${en ? "2-MINUTE REVIEW" : "2-MINUTEN-REVIEW"}</div><b>${en ? "Your last game:" : "Dein letztes Game:"} ${esc(L.review.champion || "")} – ${esc(T(L.review, "label"))} ${mmss(L.review.t)}</b>
+      <div class="small muted">${en ? "One clip, one question, one rule for the next game." : "Ein Clip, eine Frage, eine Regel fürs nächste Game."}</div></div><button class="btn" onclick="openReview()">${en ? "Start review" : "Review starten"}</button></div>`;
+  if (L.rule) { const r = L.rule, ch = (r.checks || []).slice(-6);
+    h += card(en ? "Your rule" : "Deine Regel", r.mastered ? (en ? "Followed 5 games in a row – mastered." : "5 Games in Folge befolgt – sitzt.") : (en ? "Checked after every ranked game: did this death type happen again?" : "Wird nach jedem Ranked-Game geprüft: Ist dieser Tod-Typ wieder passiert?"),
+      `<p class="rule-txt">${esc(T(r, "text"))}</p><div class="q-prog"><div class="q-dots">${ch.map(c => `<span class="q-dot ${c.ok ? "ok" : "no"}" title="${esc(c.champion || "")}">${c.ok ? "✓" : "✕"}</span>`).join("") || `<span class="small muted">${en ? "Starts with your next ranked game" : "Startet mit deinem nächsten Ranked-Game"}</span>`}</div>
+      ${ch.length ? `<b>${r.streak || 0}× ${en ? "in a row" : "in Folge"}</b>` : ""}</div>`, true); }
+  if (L.card) { const c = L.card, a = cardAns && cardAns.id === c.id ? cardAns : null;
+    h += card(en ? "Repetition" : "Wiederholung", `${en ? "Your own clip from before – what was the mistake?" : "Dein eigener Clip von früher – was war der Fehler?"} ${c.n_due > 1 ? `(${c.n_due} ${en ? "due" : "fällig"})` : ""}`,
+      `<video class="rv-vid" src="${clipUrl(c.clip)}" controls muted playsinline></video>
+       <div class="rv-opts">${c.options.map(o => `<button class="rv-opt ${a ? (o.type === a.type ? "right" : "") : ""}" ${a ? "disabled" : ""} onclick='answerCard(${JSON.stringify(c.id)}, ${JSON.stringify(o.type)})'>${esc(T(o, "label"))}</button>`).join("")}</div>
+       ${a ? `<p class="${a.ok ? "green" : "red"}" style="margin:8px 0 0">${a.ok ? (a.done ? (en ? "Right – learned, this card is done." : "Richtig – gelernt, die Karte ist durch.") : (en ? `Right – again in ${a.next_days} days.` : `Richtig – wieder in ${a.next_days} Tagen.`)) : (en ? "Not quite – it comes back tomorrow." : "Nicht ganz – kommt morgen wieder.")}</p>` : ""}`, true); }
+  const P = L.patterns;
+  if (P && P.types && P.types.length) {
+    const max = Math.max(...P.types.flatMap(t => t.series));
+    const row = t => { const tr = t.trend === "down" ? `<span class="green">${en ? "learned" : "gelernt"} ↓</span>` : t.trend === "up" ? `<span class="red">${en ? "worse" : "schlechter"} ↑</span>` : `<span class="muted">${en ? "unchanged" : "unverändert"}</span>`;
+      return `<div class="pat ${P.top && P.top.type === t.type ? "top" : ""}"><div class="pat-l"><b>${esc(T(t, "label"))}</b><span class="small muted">${t.total}× ${en ? "in" : "in"} ${P.games} Games</span></div>
+        ${spark(t.series, max)}<div class="pat-n"><span>${t.before.toFixed(1).replace(".", en ? "." : ",")} → <b>${t.recent.toFixed(1).replace(".", en ? "." : ",")}</b></span><small>${en ? "per game" : "pro Game"} · ${tr}</small></div></div>`; };
+    h += card(en ? "Your mistake patterns – the proof" : "Deine Fehler-Muster – der Beweis", P.top ? (en ? `Most frequent: ${T(P.top, "label")} (${P.top.rate.toFixed(1)} per game). Falling numbers = you learned it.` : `Am häufigsten: ${T(P.top, "label")} (${P.top.rate.toFixed(1).replace(".", ",")} pro Game). Fallende Zahlen = gelernt.`) : (en ? "Falling numbers = you learned it." : "Fallende Zahlen = gelernt."),
+      P.types.slice(0, 5).map(row).join("") + `<div class="pat-wp small">${en ? "Win chance lost to deaths per game" : "Durch Tode verlorene Siegchance pro Game"}: <b>${P.wp_before}%</b> → <b class="${P.wp_recent > P.wp_before ? "green" : "red"}">${P.wp_recent}%</b> <span class="muted">(${en ? "older vs. recent half of your last" : "ältere vs. neuere Hälfte deiner letzten"} ${P.games} Games)</span></div>`, true);
+  }
+  const W = L.week;
+  if (W && (W.games || W.last_games)) h += card(en ? "This week" : "Diese Woche", "",
+    `<div class="wk"><div><b>${W.games}</b><small>Games · ${W.wins}${en ? "W" : "S"}</small></div><div><b class="${W.lp >= 0 ? "green" : "red"}">${W.lp >= 0 ? "+" : ""}${W.lp}</b><small>LP</small></div>
+     ${W.focus ? `<div><b>${(W.focus_last || 0).toFixed(1)} → ${(W.focus_now || 0).toFixed(1)}</b><small>${esc(en ? W.focus_label_en : W.focus_label)} ${en ? "per game (last week → this week)" : "pro Game (letzte → diese Woche)"}</small></div>` : ""}</div>
+     ${W.focus ? `<p class="small muted" style="margin:10px 0 0">${en ? "Focus next week:" : "Fokus nächste Woche:"} <b>${esc(en ? W.focus_label_en : W.focus_label)}</b></p>` : ""}`, true);
+  return h;
 }
 // ---- tracked tasks: 3 things to improve, checked off automatically after ranked games
 let questSeen = {};
@@ -2138,6 +2226,7 @@ function coachBody(c, who) {
         <div class="meta"><span>${c.games} Games${(c.roles || []).length > 1 ? " · " + c.roles.map(r => ROLE_DE[r] || r).join(", ") : ""}</span>${c.account ? `<span>${esc(c.account)}</span>` : ""}
           <span>vs ${esc(c.scope)} · ${c.bench_games.toLocaleString("de-DE")} Games</span>${c.confidence ? `<span title="${esc(c.confidence)}">⚖️ ${esc(c.confidence.split(" – ")[0])}</span>` : ""}</div></div>
       <div class="coach-match-score"><span>Moosi-Score · letzte 10 Matches</span><strong>${Number.isFinite(matchScore) ? matchScore.toFixed(1) + " / 10" : "–"}</strong></div></div></div>`;
+  if (!who) h += learnCards();
   if (!who && c.quests) h += questsCard(c.quests);
   if (!who) h += goalsCard() + pcRecap();
   if (c.session_task && !(c.quests && !who)) h += card("", "",
@@ -2680,6 +2769,7 @@ function pgQuests(pg) {   // which tracked tasks this game ticked off
   return `<div class="pg-next"><div class="pg-h">${en ? "Your tasks" : "Deine Aufgaben"}</div>${rows.map(({q, r}) => `<div class="pg-i"><span class="q-dot ${r.ok ? "ok" : "no"}" style="width:22px;height:22px">${r.ok ? "✓" : "✕"}</span>
     ${esc(q.label)} ${esc(q.target_txt)} · ${en ? "you" : "du"}: <b>${esc(r.val_txt)}</b> <span class="muted">· ${q.status === "done" ? (en ? "done! 🏆" : "geschafft! 🏆") : `${q.hits}/${Q.need}`}</span></div>`).join("")}</div>`;
 }
+async function openRvFor(mid) { await loadLearn(); const it = learnData && learnData.review && learnData.review.match_id === mid ? learnData.review : learnData && learnData.review; if (it) openReview(it); else pgClose(true); }
 function postgameModal() {
   const pg = state.postgame;
   if (!pg || pg.key === pgSeen || Date.now() / 1000 - pg.at > 3 * 3600 || (cfgData && cfgData.postgame_popup === false)) return "";
@@ -2711,7 +2801,7 @@ function postgameModal() {
   }
   return `<div class="mmodal pgm" onclick="if(event.target===this)pgClose()"><div class="card pg-card">
     ${head}${body}
-    <div class="pg-act"><button class="btn" onclick="pgClose(true)" ${g ? "" : "disabled"}>${en ? "Full analysis" : "Ganze Analyse"}${g && g.clips ? " + Clips" : ""}</button><button class="btn sec" onclick="pgClose()">${en ? "Close" : "Schließen"}</button></div></div></div>`;
+    <div class="pg-act">${g && (g.deaths || []).length ? `<button class="btn" onclick="openRvFor(${JSON.stringify(pg.match_id)})">${en ? "2-min review" : "2-Min-Review"}</button>` : ""}<button class="btn ${g && (g.deaths || []).length ? "sec" : ""}" onclick="pgClose(true)" ${g ? "" : "disabled"}>${en ? "Full analysis" : "Ganze Analyse"}${g && g.clips ? " + Clips" : ""}</button><button class="btn sec" onclick="pgClose()">${en ? "Close" : "Schließen"}</button></div></div></div>`;
 }
 // decorative emoji make the UI look generated – strip them, the text carries the meaning
 const DECO = /(?:🎯|💡|✦|⚖️|✨|🔥|💀|🏆|🧠|⏳|👋|⚔️|📈|📉|🚀|⭐|🎉|👉|📌|🛡️|⚡)\uFE0F?\s?/gu;
@@ -2726,7 +2816,7 @@ function render() {
   $("#tright").innerHTML = tr(topRight()); renderRail();
   const R = {friends: renderFriends, coach: renderCoach, profile: renderProfile, ranked: renderRanked, select: renderSelect, live: renderLive, analyse: renderAnalyse, meta: renderMeta, settings: renderSettings};
   const gate = needsOnboarding();
-  const html = deco((view !== "settings" ? updateCard() : "") + (gate ? renderOnboarding() : R[view]()) + (gate ? "" : postgameModal()));
+  const html = deco((view !== "settings" ? updateCard() : "") + (gate ? renderOnboarding() : R[view]()) + (gate ? "" : (rv.open ? reviewModal() : postgameModal())));
   const vkey = gate ? "onboarding" : view;
   const main = $("#main");
   const tmp = document.createElement("div"); tmp.innerHTML = html; translateTree(tmp);
