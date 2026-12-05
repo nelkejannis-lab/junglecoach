@@ -1021,4 +1021,5 @@ window.I18N_EN = {
 "Öffnet sich direkt nach dem Spiel – mit Clips, Gut & Schlecht.": "Opens right after the game – with clips, good & bad.",
 "Rolle und mindestens ein Champion fehlen.": "Role and at least one champion are missing.",
 "Ort folgt mit Riots Daten": "location follows with Riot's data",
+"Update-Prüfung gerade nicht möglich.": "Update check not possible right now.",
 };
