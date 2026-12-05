@@ -30,7 +30,8 @@ def zone(x, y, team_id):
 ZONE_TXT = {"base_own": ("in deiner Base", "in your base"), "base_enemy": ("in der Gegner-Base", "in the enemy base"),
             "top": ("auf Top", "top lane"), "bot": ("auf Bot", "bot lane"), "mid": ("auf Mid", "mid lane"),
             "river": ("im Fluss", "in the river"), "jungle_own": ("in deinem Jungle", "in your jungle"),
-            "jungle_enemy": ("im Gegner-Jungle", "in the enemy jungle")}
+            "jungle_enemy": ("im Gegner-Jungle", "in the enemy jungle"),
+            "unknown": ("Ort folgt mit Riots Daten", "location follows with Riot's data")}
 
 
 def _frame_at(timeline, ms):
@@ -58,8 +59,8 @@ def death_context(match, timeline, puuid):
         if e.get("type") != "CHAMPION_KILL" or e.get("victimId") != pid:
             continue
         ts = e.get("timestamp", 0)
-        pos = e.get("position") or {}
-        z = zone(pos.get("x", 7400), pos.get("y", 7400), team)
+        pos = e.get("position")
+        z = zone(pos.get("x", 7400), pos.get("y", 7400), team) if pos else "unknown"   # instant report: no positions yet
         dmg_from = {d.get("participantId") for d in (e.get("victimDamageReceived") or [])
                     if d.get("participantId") and by_pid.get(d.get("participantId"), {}).get("teamId") != team}
         enemies = max(len(dmg_from), 1 + len(e.get("assistingParticipantIds") or []))

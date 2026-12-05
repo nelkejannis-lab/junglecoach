@@ -766,6 +766,53 @@ aside, aside:hover { width:212px !important; }
 .wk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.wk div{display:flex;flex-direction:column}.wk b{font-size:22px}.wk small{color:var(--sec);font-size:12px}
 .hls{display:grid;gap:6px}.hl{display:grid;grid-template-columns:48px 1fr 70px 40px;gap:10px;align-items:center;padding:8px 12px;border-radius:8px;background:var(--card2);border:1px solid var(--line)}
 .hl.good{box-shadow:inset 3px 0 0 var(--green)}.hl.bad{box-shadow:inset 3px 0 0 var(--red)}
+/* questionnaire (1.26) */
+.ob { max-width:860px; margin:0 auto; padding-top:28px; }
+.ob-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.ob-steps { display:flex; gap:6px; margin:20px 0 14px; }
+.ob-st { flex:1; display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; background:var(--card); border:1px solid var(--line); color:var(--sec); font-size:12.5px; min-width:0; }
+.ob-st i { font-style:normal; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; background:var(--card3); font-size:11px; font-weight:700; flex:none; }
+.ob-st span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ob-st.cur { color:var(--txt); border-color:var(--acc); } .ob-st.cur i { background:var(--acc); color:var(--acc-ink); }
+.ob-st.done i { background:var(--card3); color:var(--acc); }
+.ob-card { padding:28px 30px 22px !important; }
+.ob-q { font-size:22px; margin:0 0 6px; font-weight:700; } .ob-q2 { font-size:15px; margin:24px 0 10px; }
+.ob-h { color:var(--sec); margin:0 0 18px; }
+.ob-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+.ob-grid.sm { grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); }
+.ob-grid.two { grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+.ob-opt { text-align:left; padding:14px 16px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--txt); font:inherit; cursor:pointer; display:grid; gap:4px; }
+.ob-opt span { color:var(--sec); font-size:12.5px; line-height:1.4; }
+.ob-opt:hover { border-color:var(--card3); background:var(--card3); }
+.ob-opt.on { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 12%, var(--card2)); }
+.ob-mains { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+.ob-main { display:grid; justify-items:center; gap:6px; padding:16px 10px; border-radius:10px; border:1px dashed var(--line); background:transparent; color:var(--txt); font:inherit; }
+.ob-main.on { border:1px solid var(--acc); background:var(--card2); cursor:pointer; } .ob-main.on span { color:var(--sec); font-size:12px; }
+.ob-ph { width:52px; height:52px; border-radius:10px; background:var(--card2); display:grid; place-items:center; color:var(--sec); font-weight:700; }
+.ob-in { width:100%; }
+.ob-sw .switch { padding:14px 0; border-bottom:1px solid var(--sep); }
+.ob-nav { display:flex; justify-content:space-between; align-items:center; margin-top:26px; padding-top:16px; border-top:1px solid var(--sep); }
+@media (max-width:700px) { .ob-st span { display:none; } .ob-mains { grid-template-columns:1fr 1fr 1fr; } }
+/* game report (1.26) */
+.rep { padding-top:24px; }
+.rep-hero { border-radius:12px; overflow:hidden; border:1px solid var(--line); }
+.rep-status { display:flex; align-items:center; gap:10px; margin:12px 0 0; padding:10px 14px; border-radius:10px; background:var(--card); border:1px solid var(--line); color:var(--sec); font-size:13px; }
+.rep-status.ok { color:var(--txt); border-color:color-mix(in srgb, var(--green) 45%, var(--line)); }
+.rep-act { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0 4px; }
+.rep-open { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 14px; margin-bottom:12px; border:1px solid var(--line); border-radius:10px; background:var(--card2); }
+.rep-cols { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+.rep-h { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-bottom:10px; }
+.rep-gb { padding:10px 12px; border-radius:8px; background:var(--card2); margin-bottom:8px; border-left:3px solid var(--line); }
+.rep-gb.g { border-left-color:var(--green); } .rep-gb.b { border-left-color:var(--red); }
+.rep-gb p { margin:4px 0 0; color:var(--sec); font-size:13px; line-height:1.45; }
+.rep-next { margin-top:18px; padding-top:14px; border-top:1px solid var(--sep); }
+.rep-wait { display:flex; align-items:center; gap:12px; padding:18px 4px; color:var(--sec); }
+.spin.sm { width:14px; height:14px; border-width:2px; }
+.wpc { width:100%; height:190px; display:block; }
+.wpc-mid { stroke:var(--line); stroke-dasharray:4 4; } .wpc-line { fill:none; stroke:var(--acc); stroke-width:2; vector-effect:non-scaling-stroke; }
+.wpc-area { fill:color-mix(in srgb, var(--acc) 12%, transparent); } .wpc-t { fill:var(--sec); font-size:10px; text-anchor:middle; }
+.wpc-leg { display:flex; gap:16px; font-size:12px; color:var(--sec); margin-top:6px; } .wpc-leg i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+@media (max-width:800px) { .rep-cols { grid-template-columns:1fr; } }
 </style></head>
 <body>
 <div class="scene"><i></i><i></i><i></i></div>
@@ -808,7 +855,7 @@ let view = "profile", profData = null, profQuery = "", profQueue = "all", profLo
     histChamp = "", histRole = "", histResult = "", matchData = null, matchLoading = false, allTimer = null, state = {}, rankedData = null, metaData = null, cfgData = null, sessions = [];
 let lastJson = "", lastPhase = "", selGame = 0, replayMin = 15, playTimer = null, selClip = null, msg = {};
 let labForm = {champ: "", role: "", enemies: "", msg: ""}, labData = null, rankedAccount = "";
-let onb = {role: "", mains: [], q: "", msg: ""}, champList = [];
+let onb = {}, champList = [];
 let reviewData = null;
 const gStart = g => g.game_start || (g.deep || {}).game_start || 0;
 const sortReview = r => { if (r && r.games) r.games.sort((a, b) => gStart(b) - gStart(a)); return r; };   // latest game on top
@@ -835,6 +882,7 @@ const GRADE_PTS = {A: 85, B: 70, C: 55, D: 35};   // older analyses only have le
 const ptsCol = v => v >= 70 ? "green" : v >= 55 ? "acc" : v >= 40 ? "orange" : "red";
 const scoreCol = s => s >= 65 ? "var(--green)" : s >= 50 ? "var(--orange)" : "var(--red)";
 const card = (title, hint, body, wide) => `<div class="card${wide ? " wide" : ""}">${title ? `<h3>${esc(title)}</h3>` : ""}${hint ? `<p class="hint">${hint}</p>` : ""}${body}</div>`;
+const tog = (on, js) => `<button class="tgl ${on ? "on" : ""}" onclick="${js}" aria-pressed="${on}"><i></i></button>`;
 const empty = (ico, t, d) => `<div class="empty"><div class="ico">${ico}</div><b>${esc(t)}</b>${d}</div>`;
 const list = (arr, f) => arr && arr.length ? `<ul class="clean">${arr.map((x, i) => f(x, i)).join("")}</ul>` : '<span class="muted small">Noch keine Daten.</span>';
 // page header like the design file: title left, a capsule with 3 values of THIS page on the right
@@ -1705,7 +1753,7 @@ function highlightsCard(g) {   // smart highlights: biggest win-probability swin
     `<div class="hls">${H.map(h => { const c = clip(h.t); return `<div class="hl ${h.good ? "good" : "bad"}"><b>${mmss(h.t)}</b><span>${esc(en ? h.label_en : h.label)}</span>
       <span class="${h.wp >= 0 ? "green" : "red"}">${h.wp >= 0 ? "+" : ""}${h.wp.toFixed(1)} %</span>${c && g.session_id ? `<a class="small" href="#" onclick='selClip={sid:${JSON.stringify(g.session_id)},file:${JSON.stringify(c.file)}};render();return false'>Clip</a>` : "<span></span>"}</div>`; }).join("")}</div>`, true);
 }
-function deathsCard(g) {   // every role: where you died, how many enemies, what it cost + the clip
+function deathsCard(g, noPlayer) {   // every role: where you died, how many enemies, what it cost + the clip
   const D = g.deaths || [], en = LANG === "en", clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 8);
   if (!D.length && !g.clips) return "";
   const zones = {}; D.forEach(d => zones[d.zone] = (zones[d.zone] || 0) + 1);
@@ -1719,7 +1767,7 @@ function deathsCard(g) {   // every role: where you died, how many enemies, what
       ${d.wp != null && d.wp <= -1 ? `<div class="small" style="margin-top:4px">${en ? "Win chance" : "Siegchance"} <b class="red">${d.wp > 0 ? "+" : ""}${d.wp.toFixed(1).replace(".", en ? "." : ",")} %</b> ${en ? "in the 90 s after" : "in den 90 s danach"}</div>` : ""}
       <p>💡 ${esc(en ? d.lesson_en : d.lesson)}</p>
       ${c ? `<a class="small" href="#" onclick='selClip={sid:${JSON.stringify(g.session_id)},file:${JSON.stringify(c.file)}};render();return false'>▶ Clip ansehen</a>` : ""}</div>`; }).join("")}
-    ${g.clips ? `<div style="margin-top:18px"><b>Clips dieses Games</b><div style="margin-top:8px">${clipPlayer(g.session_id, g.clips)}</div></div>` : ""}`, true);
+    ${g.clips && !noPlayer ? `<div style="margin-top:18px"><b>Clips dieses Games</b><div style="margin-top:8px">${clipPlayer(g.session_id, g.clips)}</div></div>` : ""}`, true);
 }
 function deepCard(g) {
   const D = g.deep, clipFor = t => (g.clips || []).find(c => Math.abs(c.t - t) < 6);
@@ -1964,7 +2012,7 @@ function gamesPanel(r) {
   const g = all[selGame];
   return `<div class="card wide an-split"><div class="an-list">${list}
       ${pages > 1 ? `<div class="pager"><button class="btn sec" ${anPage ? "" : "disabled"} onclick="anPage--;render()">‹</button><span class="small muted">${LANG === "en" ? "Page" : "Seite"} ${anPage + 1} / ${pages}</span><button class="btn sec" ${anPage < pages - 1 ? "" : "disabled"} onclick="anPage++;render()">›</button></div>` : ""}</div>
-    <div class="an-detail">${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g ? gameStatsCard(g) + boardCard(g) + highlightsCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") + deathsCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
+    <div class="an-detail">${g && repIndex()[g.match_id] ? `<div class="rep-open"><span class="small muted">${LANG === "en" ? "Full game report with clips, timeline and key moments" : "Ganzer Spielbericht mit Clips, Verlauf und Schlüsselmomenten"}</span><button class="btn sec" onclick='openReport(${JSON.stringify(repIndex()[g.match_id])})'>${LANG === "en" ? "Open game report" : "Spielbericht öffnen"}</button></div>` : ""}${g && g.deep ? learningsCard(g.deep.learnings) + deepCard(g) : g ? gameStatsCard(g) + boardCard(g) + highlightsCard(g) + learningsCard(g.learnings, "Coaching zu diesem Game") + deathsCard(g) : empty("👈", "Game wählen", "Links ein Game antippen – hier erscheint die Deep-Analyse mit Fehlern und Clips.")}</div></div>`;
 }
 function renderAnalyse() {
   const r = reviewData;
@@ -2034,30 +2082,85 @@ const pbar = (label, p, val) => `<div class="pbar"><div class="lab">${esc(label)
 
 // ------------------------------------------------------------ ONBOARDING (first start)
 const ROLE_ICON = {TOP: "🛡️", JUNGLE: "🌿", MIDDLE: "✨", BOTTOM: "🏹", UTILITY: "💠"};
-const needsOnboarding = () => cfgData && !cfgData.main_role;
+let onbForce = false;
+const needsOnboarding = () => cfgData && (!cfgData.main_role || onbForce);
+const ONB_TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
+const ONB_TIER_DE = {IRON: "Eisen", BRONZE: "Bronze", SILVER: "Silber", GOLD: "Gold", PLATINUM: "Platin", EMERALD: "Smaragd", DIAMOND: "Diamant", MASTER: "Master+"};
+const ONB_STYLE = [["early", "Früh Druck machen", "Ganks, Invades, Duelle – das Spiel früh entscheiden"], ["scale", "Farmen & skalieren", "Sauber farmen, später mit Items übernehmen"],
+  ["team", "Teamfights & Objectives", "Drachen, Baron, gemeinsam spielen"], ["unsure", "Weiß ich noch nicht", "Moosi findet es aus deinen Games heraus"]];
+const ONB_FOCUS = [["deaths", "Weniger sterben"], ["farm", "Mehr Farm"], ["vision", "Map & Sicht"], ["objectives", "Objectives"], ["fights", "Duelle & Mechanik"], ["tilt", "Konstanz & Tilt"]];
+const ONB_STEPS = ["Rolle", "Champions", "Ziel", "Spielstil", "Fokus", "Im Spiel"];
+function onbInit() {
+  const c = cfgData || {};
+  onb = {step: 0, role: c.main_role || "", role2: c.second_role || "", mains: (c.champion_pool || []).slice(0, 3), q: "", msg: "",
+    goal: c.rank_goal || "", style: c.playstyle || "", focus: (c.learn_focus || []).slice(0, 2),
+    sound: !!(ovData && ovData.sound), runes: c.auto_import_runes !== false, report: c.postgame_popup !== false};
+}
+function onbOk(i) { return i === 0 ? !!onb.role : i === 1 ? onb.mains.length >= 1 : i === 3 ? !!onb.style : true; }
+function onbChoice(on, title, sub, click) {
+  return `<button class="ob-opt ${on ? "on" : ""}" onclick="${click}"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</button>`;
+}
 function renderOnboarding() {
-  const q = onb.q.trim().toLowerCase();
-  const hits = q ? champList.filter(c => c.name.toLowerCase().includes(q) && !onb.mains.includes(c.id)).slice(0, 8) : [];
-  return `<h1 class="title">Willkommen bei <span class="g">Moosi</span></h1>
-    <p class="subtitle">Zwei kurze Fragen – danach richtet sich alles nach dir: Coach, Vergleiche, Tierliste und Champ-Select-Hilfe.</p>
-    <div class="grid">${card("1 · Deine Rolle", "Pflicht – damit der Coach dich mit den richtigen Spielern vergleicht.",
-      `<div class="focus" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${ROLES.map(([r, l]) => `
-        <button class="fcard click" style="text-align:center;cursor:pointer;color:var(--txt);font:inherit;${onb.role === r ? "border-color:var(--acc);box-shadow:0 0 0 2px rgba(34,211,238,.35)" : "opacity:.85"}" onclick="onb.role='${r}';render()">
-          <div style="font-size:30px">${ROLE_ICON[r]}</div><h4 style="margin:6px 0 0">${l}</h4></button>`).join("")}</div>`, true)}
-    ${card("2 · Deine Main-Champions", "Optional – bis zu 2. Sie bekommen extra Analysen, Matchups und Vorschläge im Champ Select.",
-      `<div class="chips" style="margin-bottom:12px">${onb.mains.map(id => `<button class="chip on" onclick="onb.mains=onb.mains.filter(x=>x!=='${id}');render()">${cImg(id, 20, 6)} ${esc((champList.find(c => c.id === id) || {name: id}).name)} ✕</button>`).join("") || '<span class="muted small">Noch keiner gewählt.</span>'}</div>
-      ${onb.mains.length < 2 ? `<input placeholder="Champion suchen, z. B. Graves" value="${esc(onb.q)}" oninput="onb.q=this.value;render()">
-      <div class="chips" style="margin-top:10px">${hits.map(c => `<button class="chip" onclick="onb.mains.push('${c.id}');onb.q='';render()">${cImg(c.id, 20, 6)} ${esc(c.name)}</button>`).join("")}</div>` : ""}`, true)}
-    ${card("", "", `<div class="row" style="border:0"><span class="small ${onb.msg ? "red" : "muted"}">${esc(onb.msg || "Du kannst beides später in den Einstellungen ändern.")}</span>
-      <button class="btn" ${onb.role ? "" : "disabled"} onclick="finishOnboarding()">Los geht's</button></div>`, true)}</div>`;
+  if (onb.step === undefined) onbInit();
+  if (!champList.length && !renderOnboarding.loading) { renderOnboarding.loading = true; loadChampList().then(render); }
+  const i = onb.step, en = LANG === "en";
+  let body = "";
+  if (i === 0) body = `<h2 class="ob-q">Welche Rolle spielst du am meisten?</h2><p class="ob-h">Der Coach vergleicht dich mit guten Spielern genau dieser Rolle.</p>
+    <div class="ob-grid">${ROLES.map(([r, l]) => onbChoice(onb.role === r, l, "", `onb.role='${r}';if(onb.role2==='${r}')onb.role2='';render()`)).join("")}</div>
+    <h3 class="ob-q2">Zweitrolle <span class="muted">(optional)</span></h3>
+    <div class="ob-grid sm">${ROLES.filter(([r]) => r !== onb.role).map(([r, l]) => onbChoice(onb.role2 === r, l, "", `onb.role2=onb.role2==='${r}'?'':'${r}';render()`)).join("")}</div>`;
+  else if (i === 1) {
+    const q = onb.q.trim().toLowerCase();
+    const hits = q ? champList.filter(c => c.name.toLowerCase().includes(q) && !onb.mains.includes(c.id)).slice(0, 10) : [];
+    body = `<h2 class="ob-q">Deine 3 Lieblings-Champions</h2><p class="ob-h">Mindestens einer. Sie bekommen eigene Matchups, Builds und Hilfe im Champ Select.</p>
+      <div class="ob-mains">${[0, 1, 2].map(k => { const id = onb.mains[k]; return id ? `<button class="ob-main on" onclick="onb.mains.splice(${k},1);render()">${cImg(id, 52, 10)}<b>${esc((champList.find(c => c.id === id) || {name: id}).name)}</b><span>Entfernen</span></button>`
+        : `<div class="ob-main"><div class="ob-ph">${k + 1}</div><span class="muted">frei</span></div>`; }).join("")}</div>
+      ${onb.mains.length < 3 ? `<input class="ob-in" placeholder="Champion suchen, z. B. Graves" value="${esc(onb.q)}" oninput="onb.q=this.value;render()" autofocus>
+      <div class="chips" style="margin-top:10px">${hits.map(c => `<button class="chip" onclick="onb.mains.push('${c.id}');onb.q='';render()">${cImg(c.id, 20, 6)} ${esc(c.name)}</button>`).join("")}</div>` : ""}`;
+  } else if (i === 2) body = `<h2 class="ob-q">Welchen Rang willst du erreichen?</h2><p class="ob-h">Dein aktueller Rang kommt automatisch aus dem Client. Das Ziel bestimmt, mit welchen Spielern Moosi dich vergleicht.</p>
+    <div class="ob-grid">${ONB_TIERS.map(t => onbChoice(onb.goal === t, ONB_TIER_DE[t], "", `onb.goal=onb.goal==='${t}'?'':'${t}';render()`)).join("")}</div>
+    <p class="small muted" style="margin-top:10px">Kein Ziel? Einfach weiter.</p>`;
+  else if (i === 3) body = `<h2 class="ob-q">Wie spielst du am liebsten?</h2><p class="ob-h">Danach richten sich Gameplan und Tipps im Champ Select.</p>
+    <div class="ob-grid two">${ONB_STYLE.map(([k, t, d]) => onbChoice(onb.style === k, t, d, `onb.style='${k}';render()`)).join("")}</div>`;
+  else if (i === 4) body = `<h2 class="ob-q">Woran willst du zuerst arbeiten?</h2><p class="ob-h">Bis zu 2. Deine ersten Aufgaben im Coach starten genau hier.</p>
+    <div class="ob-grid">${ONB_FOCUS.map(([k, t]) => onbChoice(onb.focus.includes(k), t, "", `onb.focus=onb.focus.includes('${k}')?onb.focus.filter(x=>x!=='${k}'):[...onb.focus,'${k}'].slice(-2);render()`)).join("")}</div>`;
+  else body = `<h2 class="ob-q">Was soll Moosi im Spiel für dich tun?</h2><p class="ob-h">Alles lässt sich später in den Einstellungen ändern.</p>
+    <div class="ob-sw">
+      <div class="switch"><span><b>Ping-Erinnerung</b><br><span class="small muted">Leiser Ton etwa jede Minute und nach jedem Tod – erinnert dich an deine Regel. Standard: aus.</span></span>${tog(onb.sound, "onb.sound=!onb.sound;render()")}</div>
+      <div class="switch"><span><b>Runen automatisch setzen</b><br><span class="small muted">Im Champ Select passend zu den Gegnern.</span></span>${tog(onb.runes, "onb.runes=!onb.runes;render()")}</div>
+      <div class="switch"><span><b>Spielbericht nach jedem Game</b><br><span class="small muted">Öffnet sich direkt nach dem Spiel – mit Clips, Gut & Schlecht.</span></span>${tog(onb.report, "onb.report=!onb.report;render()")}</div></div>`;
+  const last = i === ONB_STEPS.length - 1;
+  return `<div class="ob">
+    <div class="ob-top"><div><h1 class="title">Willkommen bei Moosi</h1><p class="subtitle">${ONB_STEPS.length} kurze Fragen, danach richtet sich alles nach dir.</p></div>${onbForce ? `<button class="btn sec" onclick="onbForce=false;onb.step=undefined;go('settings')">Abbrechen</button>` : ""}</div>
+    <div class="ob-steps">${ONB_STEPS.map((l, k) => `<div class="ob-st ${k < i ? "done" : k === i ? "cur" : ""}"><i>${k < i ? "✓" : k + 1}</i><span>${l}</span></div>`).join("")}</div>
+    <div class="card wide ob-card">${body}
+      <div class="ob-nav"><span class="small ${onb.msg ? "red" : "muted"}">${esc(onb.msg || (en ? `Question ${i + 1} of ${ONB_STEPS.length}` : `Frage ${i + 1} von ${ONB_STEPS.length}`))}</span>
+        <div style="display:flex;gap:10px">${i > 0 ? `<button class="btn sec" onclick="onb.step--;onb.msg='';render()">Zurück</button>` : ""}
+        <button class="btn" ${onbOk(i) ? "" : "disabled"} onclick="${last ? "finishOnboarding()" : "onb.step++;onb.msg='';render()"}">${last ? "Fertig" : "Weiter"}</button></div></div></div></div>`;
 }
 async function finishOnboarding() {
-  if (!onb.role) { onb.msg = "Bitte wähle deine Rolle."; render(); return; }
-  const body = {main_role: onb.role, champion_pool: onb.mains};
-  const r = await (await fetch("/api/config", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json();
-  if (!r.ok) { onb.msg = "Speichern fehlgeschlagen."; render(); return; }
-  await loadCfg(); tierRole = onb.role; renderedView = null; go("coach");
+  if (!onb.role || !onb.mains.length) { onb.msg = "Rolle und mindestens ein Champion fehlen."; render(); return; }
+  const body = {main_role: onb.role, second_role: onb.role2 || null, champion_pool: onb.mains, rank_goal: onb.goal || null, playstyle: onb.style || null,
+    learn_focus: onb.focus, auto_import_runes: onb.runes, postgame_popup: onb.report, onboarded: 2};
+  try {
+    const r = await (await fetch("/api/config", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json();
+    if (!r.ok) throw new Error();
+    await ovSet({sound: onb.sound});
+  } catch (e) { onb.msg = "Speichern fehlgeschlagen."; render(); return; }
+  onbForce = false; onb.step = undefined;
+  await loadCfg(); tierRole = onb.role || tierRole; renderedView = null; coachData = null; go("coach");
 }
+function onbSummaryCard() {
+  const c = cfgData || {}, rl = r => (ROLES.find(x => x[0] === r) || [, r])[1];
+  const rows = [["Rolle", [c.main_role && rl(c.main_role), c.second_role && rl(c.second_role)].filter(Boolean).join(" · ") || "–"],
+    ["Lieblings-Champions", (c.champion_pool || []).slice(0, 3).map(id => (champList.find(x => x.id === id) || {name: id}).name).join(", ") || "–"],
+    ["Rang-Ziel", ONB_TIER_DE[c.rank_goal] || "–"], ["Spielstil", ((ONB_STYLE.find(x => x[0] === c.playstyle) || [])[1]) || "–"],
+    ["Fokus", (c.learn_focus || []).map(k => (ONB_FOCUS.find(x => x[0] === k) || [, k])[1]).join(", ") || "–"]];
+  return card("Dein Profil", "Aus dem Fragebogen beim Start. Der Fokus bestimmt deine ersten Aufgaben im Coach.",
+    rows.map(([k, v]) => `<div class="row"><span class="muted">${k}</span><b>${esc(v)}</b></div>`).join("") +
+    `<button class="btn sec" style="margin-top:12px" onclick="onbRestart()">Fragebogen erneut ausfüllen</button>`);
+}
+function onbRestart() { onbForce = true; onb.step = undefined; renderedView = null; if (!ovData) ovSet({}); render(); }
 
 // ------------------------------------------------------------ COACH
 async function loadCoach() {
@@ -2369,8 +2472,8 @@ function overlayCard() {
     ${[["gold_diff", "Gold-Unterschied: Team + jede Lane (Top/JG/Mid/Bot/Sup)"], ["enemy_jg", "Gegner-Jungler & gefütterte Gegner"], ["timers", "Drachen-/Herold-/Baron-Timer"]].map(([k, l]) =>
       `<div class="switch" style="padding-left:14px"><span class="small">${l}</span>${tog(!hide.includes(k), `ovSet({${k}:${hide.includes(k)}})`)}</div>`).join("")}
     <div class="switch"><span>Erinnerungs-Ton<br><span class="small muted">Leiser Ton etwa jede ${o.sound_every || 60} s und nach jedem Tod – erinnert dich, Aufgabe und Prios zu checken.</span></span>
-      ${tog(o.sound !== false, `ovSet({sound:${o.sound === false}})`)}</div>
-    ${o.sound !== false ? `<div class="switch" style="padding-left:14px"><span class="small">Nach jedem Tod</span>${tog(o.sound_death !== false, `ovSet({sound_death:${o.sound_death === false}})`)}</div>
+      ${tog(!!o.sound, `ovSet({sound:${!o.sound}})`)}</div>
+    ${o.sound ? `<div class="switch" style="padding-left:14px"><span class="small">Nach jedem Tod</span>${tog(o.sound_death !== false, `ovSet({sound_death:${o.sound_death === false}})`)}</div>
     <div class="switch" style="padding-left:14px"><span class="small">Abstand <span class="muted">· selbst eintragen (15 s – 15 min)</span></span>
       <span style="display:flex;gap:8px;align-items:center"><input type="range" min="15" max="600" step="15" value="${o.sound_every || 60}" onchange="ovSet({sound_every:+this.value})">
       <input type="number" min="15" max="900" step="5" value="${o.sound_every || 60}" style="width:70px" onchange="ovSet({sound_every:+this.value})"><span class="small">s</span></span></div>
@@ -2634,7 +2737,7 @@ function renderSettings() {
   return page("Einstellungen", "Nach Bereich sortiert. In-Game speichert sofort, Launcher und Champ Select mit „Sichern“.",
     `<div class="card wide stabs-card"><div class="seg stabs">${tabs.map(([id, l]) => `<button class="${setTab === id ? "on" : ""}" onclick="setTab='${id}';render()">${l}</button>`).join("")}</div></div>` +
     pane("ingame", card("Nach dem Game", "", `<div class="switch"><span>Game-Zusammenfassung anzeigen<div class="small muted">Sobald ein Game endet: Sieg/Niederlage, Moosi-Score, LP, Top 3 und was du nächstes Game besser machst. Speichert sofort.</div></span>
-      <input type="checkbox" ${c.postgame_popup !== false ? "checked" : ""} onchange="setAuto('postgame_popup', this.checked)"></div>`, true) + overlayCard() + recCard() + card("Kurzbefehle", "", `<ul class="clean small">
+      <input type="checkbox" ${c.postgame_popup !== false ? "checked" : ""} onchange="setAuto('postgame_popup', this.checked)"></div>`, true) + onbSummaryCard() + overlayCard() + recCard() + card("Kurzbefehle", "", `<ul class="clean small">
       <li><b>Ctrl+Shift+J</b> Overlay ein/aus</li><li><b>Ctrl+Shift+K</b> Overlay verschieben</li><li><b>Tab halten</b> Item-Auswahl und Notizzettel</li>
       <li>League auf <b>Randlos</b> stellen, damit das Overlay sichtbar ist.</li>
       <li>Aufnahmen: nur die letzten 3 Games werden behalten.</li></ul>`)) +
@@ -2772,7 +2875,7 @@ function pgQuests(pg) {   // which tracked tasks this game ticked off
 async function openRvFor(mid) { await loadLearn(); const it = learnData && learnData.review && learnData.review.match_id === mid ? learnData.review : learnData && learnData.review; if (it) openReview(it); else pgClose(true); }
 function postgameModal() {
   const pg = state.postgame;
-  if (!pg || pg.key === pgSeen || Date.now() / 1000 - pg.at > 3 * 3600 || (cfgData && cfgData.postgame_popup === false)) return "";
+  if (!pg || pg.report || pg.key === pgSeen || Date.now() / 1000 - pg.at > 3 * 3600 || (cfgData && cfgData.postgame_popup === false)) return "";
   const en = LANG === "en", g = reviewData ? anAll(reviewData).find(x => x.match_id === pg.match_id) : null;
   if (!g && Date.now() - pgPoll > 20000) { pgPoll = Date.now(); loadReviewData(); }
   if (pgLP === null || (pgLP && pgLP.key !== pg.key)) { pgLP = {key: pg.key, v: undefined}; getJson("/api/ranked").then(r => { const last = ((r || {}).summary || {}).recent && r.summary.recent[0]; pgLP.v = last && last.ts >= pg.at - 120 ? last.lp : null; render(); }).catch(() => {}); }
@@ -2803,6 +2906,86 @@ function postgameModal() {
     ${head}${body}
     <div class="pg-act">${g && (g.deaths || []).length ? `<button class="btn" onclick="openRvFor(${JSON.stringify(pg.match_id)})">${en ? "2-min review" : "2-Min-Review"}</button>` : ""}<button class="btn ${g && (g.deaths || []).length ? "sec" : ""}" onclick="pgClose(true)" ${g ? "" : "disabled"}>${en ? "Full analysis" : "Ganze Analyse"}${g && g.clips ? " + Clips" : ""}</button><button class="btn sec" onclick="pgClose()">${en ? "Close" : "Schließen"}</button></div></div></div>`;
 }
+
+// ------------------------------------------------------------ 1.26: game report – a whole page, computed the moment the game ends
+let repKey = null, repData = null, repPoll = 0, repList = null, repListAt = 0;
+function repIndex() {
+  if (Date.now() - repListAt > 30000) { repListAt = Date.now(); getJson("/api/reports").then(l => { const had = JSON.stringify(repList); repList = l || []; if (had !== JSON.stringify(repList) && (view === "analyse" || view === "report")) render(); }).catch(() => {}); }
+  const m = {}; (repList || []).forEach(r => { if (r.match_id) m[r.match_id] = r.key; }); return m;
+}
+async function loadReport(k) { try { const r = await getJson("/api/report?key=" + encodeURIComponent(k)); if (!r.error && k === repKey) { repData = r; if (view === "report") render(); } } catch (e) {} }
+function openReport(k) { repKey = k; repData = null; selClip = null; clipFilter = "all"; loadReport(k); go("report"); }
+function autoOpenReport() {   // game over -> the report page opens by itself (setting "game report after every game")
+  const pg = state.postgame;
+  if (!pg || !pg.report || pg.key === pgSeen || Date.now() / 1000 - pg.at > 3 * 3600 || (cfgData && cfgData.postgame_popup === false)) return false;
+  if (needsOnboarding() || rv.open) return false;
+  pgSeen = pg.key; try { localStorage.setItem("moosi_pg_seen", pgSeen); } catch (e) {}
+  openReport(pg.report); return true;
+}
+function wpCurve(r) {
+  const W = r.wp_series || []; if (W.length < 3) return "";
+  const en = LANG === "en", w = 760, h = 170, pad = 24, n = W.length - 1;
+  const X = m => pad + (w - 2 * pad) * m / n, Y = v => pad / 2 + (h - pad) * (1 - v / 100);
+  const line = W.map((v, m) => `${m ? "L" : "M"}${X(m).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  const area = `${line}L${X(n)},${Y(50)}L${X(0)},${Y(50)}Z`;
+  const at = t => W[Math.min(n, Math.round(t / 60))];
+  const dots = [...(r.deaths || []).map(d => ({t: d.t, c: "var(--red)", l: (en ? "Death " : "Tod ") + mmss(d.t)})),
+    ...(r.highlights || []).filter(x => x.good).map(x => ({t: x.t, c: "var(--green)", l: (en ? x.label_en : x.label) + " " + mmss(x.t)}))];
+  const ticks = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45].filter(m => m <= n);
+  const last = W[n], peak = Math.max(...W), low = Math.min(...W);
+  return card(en ? "Win chance over the game" : "Siegchance-Verlauf",
+    en ? `Your team, minute by minute · high ${peak} % · low ${low} % · end ${last} %` : `Dein Team, Minute für Minute · Hoch ${peak} % · Tief ${low} % · Ende ${last} %`,
+    `<svg class="wpc" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${en ? "Win chance curve" : "Siegchance-Kurve"}">
+      <line x1="${pad}" x2="${w - pad}" y1="${Y(50)}" y2="${Y(50)}" class="wpc-mid"/>
+      <path d="${area}" class="wpc-area"/><path d="${line}" class="wpc-line"/>
+      ${dots.map(d => `<circle cx="${X(Math.min(n, d.t / 60)).toFixed(1)}" cy="${Y(at(d.t)).toFixed(1)}" r="4.5" fill="${d.c}"><title>${esc(d.l)}</title></circle>`).join("")}
+      ${ticks.map(m => `<text x="${X(m)}" y="${h - 2}" class="wpc-t">${m}′</text>`).join("")}
+    </svg><div class="wpc-leg"><span><i style="background:var(--green)"></i>${en ? "your plays" : "deine Aktionen"}</span><span><i style="background:var(--red)"></i>${en ? "your deaths" : "deine Tode"}</span><span class="muted">50 % = ${en ? "even" : "ausgeglichen"}</span></div>`, true);
+}
+function repGoodBad(r) {
+  const L = r.learnings, en = LANG === "en", T = (x, k) => (en && x[k + "_en"]) || x[k];
+  if (!L) return card(en ? "Good & bad" : "Gut & schlecht", "", `<p class="muted">${en ? "Game too short for a verdict (under 10 min)." : "Game zu kurz für eine Bewertung (unter 10 Min)."}</p>`, true);
+  const col = (lst, cls, mark) => lst.length ? lst.map(x => `<div class="rep-gb ${cls}"><b>${mark} ${esc(T(x, "title"))}</b><p>${esc(T(x, "why"))}</p></div>`).join("") : `<p class="muted small">${en ? "Nothing stood out." : "Nichts Auffälliges."}</p>`;
+  const les = (L.lessons || []);
+  return card(en ? "What went well – and what didn't" : "Was gut lief – und was nicht", en ? "Compared with a good player of your role." : "Verglichen mit einem guten Spieler deiner Rolle.",
+    `<div class="rep-cols"><div><div class="rep-h green">${en ? "Went well" : "Lief gut"}</div>${col(L.good || [], "g", "✓")}</div>
+      <div><div class="rep-h red">${en ? "Cost you" : "Hat dich gekostet"}</div>${col(L.bad || [], "b", "✕")}</div></div>
+    ${les.length ? `<div class="rep-next"><div class="rep-h">${en ? "For your next game" : "Fürs nächste Game"}</div>${les.map((l, i) => `<div class="lrn-l"><span class="lrn-n">${i + 1}</span><p>${esc(T(l, "text"))}</p></div>`).join("")}</div>` : ""}`, true);
+}
+function repClips(r) {
+  const en = LANG === "en";
+  if (r.clips && r.clips.length) return card(en ? "Clips of this game" : "Clips dieses Games", en ? "Deaths, lost objectives and your best moments – cut automatically." : "Tode, verlorene Objectives und deine besten Momente – automatisch geschnitten.", clipPlayer(r.session_id, r.clips), true);
+  if (r.clips_pending) return card(en ? "Clips of this game" : "Clips dieses Games", "", `<div class="rep-wait"><div class="spin"></div><span>${en ? "Cutting the clips … they appear here in a moment." : "Clips werden geschnitten … sie erscheinen gleich hier."}</span></div>`, true);
+  return card(en ? "Clips of this game" : "Clips dieses Games", "", `<p class="muted">${en ? "No recording for this game. Turn on recording in Settings → Clips." : "Keine Aufnahme für dieses Game. Aufnahme in den Einstellungen unter Clips einschalten."}</p>`, true);
+}
+function renderReport() {
+  const en = LANG === "en";
+  if (!repKey) {
+    repIndex();
+    const L = repList || [];
+    return page(en ? "Game reports" : "Spielberichte", en ? "Every game, computed right after it ended." : "Jedes Game, direkt nach dem Spielende berechnet.",
+      card("", "", L.length ? L.map(x => `<div class="gl ${x.win ? "w" : "l"}" onclick='openReport(${JSON.stringify(x.key)})'>${cImg(x.champion, 34, 9)}<div style="flex:1"><b>${esc(x.champion || "")}</b>
+        <div class="small muted">${x.win ? (en ? "Win" : "Sieg") : (en ? "Loss" : "Niederlage")} · ${esc(x.kda || "")} · ${x.game_start ? ago(x.game_start) : ""}</div></div></div>`).join("")
+        : empty("", en ? "No report yet" : "Noch kein Bericht", `<p>${en ? "Play a game – the report opens by itself when it ends." : "Spiel ein Game – der Bericht öffnet sich nach dem Spiel von selbst."}</p>`), true));
+  }
+  const r = repData;
+  if (!r) return page(en ? "Game report" : "Spielbericht", en ? "Computing your game …" : "Dein Spiel wird berechnet …",
+    card("", "", `<div class="rep-wait"><div class="spin"></div><span>${en ? "Reading the game from the client …" : "Lese das Spiel aus dem Client …"}</span></div><div class="pg-skel"><div class="skel"></div><div class="skel"></div></div>`, true));
+  if ((!r.complete || r.clips_pending) && Date.now() / 1000 - r.at < 1800 && Date.now() - repPoll > 6000) { repPoll = Date.now(); setTimeout(() => loadReport(repKey), 5000); }
+  const me = r.board ? r.board.players.find(p => p.me) : null, sc = me && me.score != null ? me.score : null;
+  const qn = ({420: "Solo/Duo", ...QLAB})[r.queue] || "", ranked = RANKED_Q.has(r.queue);
+  const head = `<div class="pg-head rep-hero ${r.win === true ? "w" : r.win === false ? "l" : ""}">
+      <div class="pg-art" style="background-image:url('${splash(r.champion)}')"></div>
+      <div class="pg-in"><div class="pg-k">${en ? "GAME REPORT" : "SPIELBERICHT"}${qn ? " · " + qn : ""}${qn && !ranked ? ` · <span>${en ? "not rated" : "zählt nicht in die Wertung"}</span>` : ""}</div>
+        <div class="pg-t">${r.win === true ? (en ? "Victory" : "Sieg") : r.win === false ? (en ? "Defeat" : "Niederlage") : esc(r.champion)}</div>
+        <div class="pg-s">${esc(r.champion)}${r.enemy ? ` vs ${esc(r.enemy)}` : ""} · ${esc(r.kda)} · ${r.cs != null ? r.cs + " CS · " : ""}${mmss(r.duration || 0)}</div></div>
+      ${sc != null ? `<div class="pg-score" style="--c:${paCol(sc)}"><b>${Math.max(1, sc).toFixed(1)}</b><span>${en ? "Moosi score" : "Moosi-Score"}</span>${me.badge ? `<i class="bdg ${me.badge === "MVP" ? "mvp" : "ace"}">${me.badge}</i>` : ""}</div>` : ""}</div>`;
+  const status = r.complete ? `<div class="rep-status ok">${en ? "Complete – with Riot's data (positions, real gold)." : "Vollständig – mit Riots Daten (Positionen, echtes Gold)."}</div>`
+    : `<div class="rep-status"><div class="spin sm"></div>${en ? "Instant analysis from the client. Death locations and real gold follow as soon as Riot releases the game (usually 1–5 min) – this page updates by itself." : "Sofort-Analyse aus dem Client. Todesorte und echtes Gold folgen, sobald Riot das Spiel freigibt (meist 1–5 Min) – die Seite aktualisiert sich selbst."}${r.partial_start ? (en ? " Moosi joined late: the first minutes are estimated." : " Moosi lief erst später mit: die ersten Minuten sind geschätzt.") : ""}</div>`;
+  const act = `<div class="rep-act">${r.review ? `<button class="btn" onclick='openReview(repData.review)'>${en ? "2-min review of your costliest death" : "2-Min-Review deines teuersten Tods"}</button>` : ""}
+    <button class="btn sec" onclick="repKey=null;render()">${en ? "All reports" : "Alle Berichte"}</button></div>`;
+  return `<div class="rep">${head}${status}${act}<div class="grid">${repGoodBad(r)}${wpCurve(r)}${repClips(r)}${highlightsCard(r)}${deathsCard(r, true)}${boardCard(r)}</div></div>`;
+}
 // decorative emoji make the UI look generated – strip them, the text carries the meaning
 const DECO = /(?:🎯|💡|✦|⚖️|✨|🔥|💀|🏆|🧠|⏳|👋|⚔️|📈|📉|🚀|⭐|🎉|👉|📌|🛡️|⚡)\uFE0F?\s?/gu;
 const deco = h => h.replace(DECO, "");
@@ -2814,7 +2997,8 @@ function render() {
   $("#err").style.display = state.error ? "block" : "none"; $("#err").textContent = tr(state.error || "");
   $("#stxt").textContent = tr($("#stxt").textContent);
   $("#tright").innerHTML = tr(topRight()); renderRail();
-  const R = {friends: renderFriends, coach: renderCoach, profile: renderProfile, ranked: renderRanked, select: renderSelect, live: renderLive, analyse: renderAnalyse, meta: renderMeta, settings: renderSettings};
+  if (autoOpenReport()) return;
+  const R = {friends: renderFriends, coach: renderCoach, profile: renderProfile, ranked: renderRanked, select: renderSelect, live: renderLive, analyse: renderAnalyse, meta: renderMeta, settings: renderSettings, report: renderReport};
   const gate = needsOnboarding();
   const html = deco((view !== "settings" ? updateCard() : "") + (gate ? renderOnboarding() : R[view]()) + (gate ? "" : (rv.open ? reviewModal() : postgameModal())));
   const vkey = gate ? "onboarding" : view;

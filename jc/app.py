@@ -19,6 +19,7 @@ from .paths import DATA_DIR as ROOT, STATIC
 
 STATE = {"phase": "Startet…", "champ_select": None, "live": None, "review": None, "error": None}
 REC = {"obj": None}
+TAPE = {"t": None}   # instant post-game report: the live game recorded from the Live Client API
 META = {"stats": None, "crawler": None}
 BUILD_CACHE = {}
 GPM_BENCH = {}
@@ -59,7 +60,7 @@ def auto_items_spells(cfg, gd, lcu, cs, done):
             cs["spells_msg"] = str(e)   # the client connection of the poll loop (for manual actions like "set runes now")  # move mode requested from the app (settings button)
 REVIEW_CACHE = os.path.join(ROOT, "review_cache.json")
 EDITABLE = ["language", "role_auto", "main_role", "riot_id", "platform", "riot_api_key", "champion_pool", "auto_import_runes", "postgame_popup", "auto_item_set", "auto_spells", "runes_skip", "coach_all_accounts", "review_games", "profile_games",
-            "meta_bracket", "meta_max_matches"]
+            "meta_bracket", "meta_max_matches", "second_role", "rank_goal", "playstyle", "learn_focus", "onboarded"]
 
 
 def riot_cred(cfg):
@@ -92,6 +93,9 @@ def current_bracket(cfg):
 
 
 COACH = {}
+# questionnaire focus -> coach metrics that become the first tracked tasks (only reorders the coach's own focus)
+FOCUS_METRICS = {"deaths": ("deaths", "dead_share"), "farm": ("cs10", "jcs10", "gpm", "clear"), "vision": ("vpm", "cw"),
+                 "objectives": ("drag", "scuttles"), "fights": ("dpm", "dmg_share", "early_kills", "solo_kills")}
 
 
 HISTORY_DIR = os.path.join(ROOT, "cache", "history")
@@ -562,7 +566,9 @@ def coach_plan(gd, cfg, rev, cache=None):
     plan["session_task"] = update_task(plan["account"], main, plan, games) if plan.get("ready") else None
     try:   # the 3 tracked tasks, checked off automatically after ranked games
         from . import quests
-        plan["quests"] = quests.update(plan["account"], plan, games, coach._fmt) if plan.get("ready") else None
+        pref = [m for f in cfg.get("learn_focus") or [] for m in FOCUS_METRICS.get(f, ())]   # questionnaire: "work on first"
+        qplan = {**plan, "focus": sorted(plan.get("focus") or [], key=lambda f: 0 if f.get("metric") in pref else 1)} if pref else plan
+        plan["quests"] = quests.update(plan["account"], qplan, games, coach._fmt) if plan.get("ready") else None
     except Exception:  # noqa: BLE001
         plan["quests"] = None
     plan["analysis_version"] = coach.VERSION
@@ -820,6 +826,9 @@ def poll_loop(gd, cfg, lcu):
                                 "gold_diff": lv.get("gold_diff")}
                 except Exception:  # noqa: BLE001
                     pass
+            if last_phase == "InProgress" and phase != "InProgress" and TAPE["t"] is not None and TAPE["t"].usable:
+                threading.Thread(target=instant_report, args=(gd, cfg, lcu, TAPE["t"]), daemon=True).start()
+                TAPE["t"] = None   # the next game gets a fresh tape
             if last_phase == "InProgress" and phase != "InProgress":
                 cue_gate = CueGate()
             last_phase = phase
@@ -868,6 +877,12 @@ def poll_loop(gd, cfg, lcu):
                 ranked.snapshot(lcu)
             data = live.fetch()
             if data:
+                try:
+                    from . import instant
+                    TAPE["t"] = TAPE["t"] or instant.Tape()
+                    TAPE["t"].feed(gd, data)
+                except Exception:  # noqa: BLE001 - the report is extra, never break the live loop
+                    pass
                 presets = dict(cfg.get("champion_presets", {}))
                 with LOCK:
                     last_cs = STATE.get("champ_select") or {}
@@ -946,6 +961,71 @@ def poll_loop(gd, cfg, lcu):
             traceback.print_exc()
         time.sleep(2)
 
+
+
+def instant_report(gd, cfg, lcu, tape):
+    """Game over: build the report right away from the recorded game + the client's end-of-game stats.
+    Riot's Match-v5 fills in positions/real gold later (merged when the page is opened)."""
+    from . import instant
+    gs, eog = {}, None
+    for _ in range(20):   # the client needs a few seconds until the end-of-game block is there
+        try:
+            gs = lcu.get("/lol-gameflow/v1/session") or gs
+            e = lcu.get("/lol-end-of-game/v1/eog-stats-block")
+            if isinstance(e, dict) and e.get("teams"):
+                eog = e
+                break
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(3)
+    gdata = (gs or {}).get("gameData") or {}
+    gid = gdata.get("gameId") or (eog or {}).get("gameId")
+    rid = ranked.ACTIVE.get("account") or cfg.get("riot_id", "")
+    mid = f"{account_platform(cfg, rid).upper()}_{gid}" if gid else None
+    queue = (gdata.get("queue") or {}).get("id")
+    try:
+        rep = instant.build(tape, gd, eog, mid, queue, key=str(gid or int(time.time())), account=rid)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        return
+    if not rep:
+        return
+    instant.save(rep)
+    with LOCK:
+        pg = STATE.get("postgame") or {}
+        if pg.get("key") == rep["key"] or not pg:
+            STATE["postgame"] = {**pg, "key": rep["key"], "at": pg.get("at") or time.time(), "match_id": mid, "queue": queue,
+                                 "champion": rep["champion"], "report": rep["key"]}
+        else:
+            STATE["postgame"] = {**pg, "report": rep["key"]}
+
+
+def report_view(cfg, key):
+    """A saved report + its clips (cut after the game) + Riot's data once it is in + the 2-minute review."""
+    from . import instant, lernen
+    rep = instant.load(key)
+    if not rep:
+        return None
+    try:
+        attach_clips([rep], recorder.list_sessions())
+    except Exception:  # noqa: BLE001
+        pass
+    with LOCK:
+        rv = STATE.get("review") or {}
+    if not rep.get("complete") and rep.get("match_id"):
+        g = next((x for x in (rv.get("games") or []) + (rv.get("other_games") or []) if x.get("match_id") == rep["match_id"]), None)
+        if g:
+            instant.merge_riot(rep, g)
+            instant.save(rep)
+            attach_clips([rep], recorder.list_sessions())
+    rep["clips_pending"] = bool(REC.get("obj") and getattr(REC["obj"], "active", False)) or (
+        rep.get("session_id") is None and time.time() - rep.get("at", 0) < 180 and (cfg.get("recording") or {}).get("enabled", True))
+    try:
+        data = lernen.load(rep.get("account") or rv.get("account") or cfg.get("riot_id", ""))
+        rep["review"] = None if rep.get("match_id") in data.get("reviews", {}) else lernen.review_item(rep)
+    except Exception:  # noqa: BLE001
+        rep["review"] = None
+    return rep
 
 def attach_clips(games, sessions):
     """Recording sessions start a bit after Riot's gameStartTimestamp (loading screen)."""
@@ -1191,7 +1271,7 @@ def make_handler(gd, cfg, lcu):
                                         "notes": oc.get("notes", ""),
                                         "remind": {"on": bool(oc.get("remind", False)), "secs": oc.get("remind_secs", 8),
                                                    "points": _remind_points(oc, i18n.LANG["code"]) if oc.get("remind") else []},
-                                        "sound": {"on": oc.get("sound", True), "every": oc.get("sound_every", 60),
+                                        "sound": {"on": oc.get("sound", False), "every": oc.get("sound_every", 60),
                                                   "volume": oc.get("sound_volume", 0.5), "death": oc.get("sound_death", True)},
                                         "ov": {"mode": oc.get("mode", "always"), "opacity": oc.get("bg_opacity", 0.72),
                                                "size": oc.get("size", 1.0), "move": OVERLAY["move"],
@@ -1418,6 +1498,13 @@ def make_handler(gd, cfg, lcu):
                                         "client": ranked.ACTIVE.get("account")})
             if self.path == "/api/sessions":
                 return self._send(200, recorder.list_sessions())
+            if self.path.startswith("/api/report?"):
+                key = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("key") or [""])[0]
+                rep = report_view(cfg, key)
+                return self._send(200 if rep else 404, rep or {"error": "Bericht nicht gefunden"})
+            if self.path == "/api/reports":
+                from . import instant
+                return self._send(200, instant.list_reports())
             if self.path.startswith("/clips/"):
                 parts = urllib.parse.unquote(self.path.split("?")[0]).split("/")
                 if len(parts) == 4 and ".." not in parts[2] + parts[3] and parts[3].endswith((".mp4", ".jpg")):
@@ -1506,6 +1593,11 @@ def make_handler(gd, cfg, lcu):
                     data = lernen.load(acc)
                     if self.path == "/api/learn/review":
                         g = next((x for x in (rv.get("games") or []) + (rv.get("other_games") or []) if x.get("match_id") == b.get("match_id")), None)
+                        if g is None:   # instant report: review right after the game, before Riot's data is in
+                            from . import instant
+                            g = instant.by_match(b.get("match_id"))
+                            if g:
+                                attach_clips([g], recorder.list_sessions())
                         item = lernen.review_item(g) if g else None
                         if not item:
                             return self._send(404, {"error": "Game nicht gefunden"})
@@ -1669,7 +1761,7 @@ def make_handler(gd, cfg, lcu):
                 save_config(cfg)
                 return self._send(200, {"mode": oc.get("mode", "always"), "opacity": oc.get("bg_opacity", 0.72),
                                         "size": oc.get("size", 1.0), "move": OVERLAY["move"], "hide": oc.get("hide", []),
-                                        "notes": oc.get("notes", ""), "sound": oc.get("sound", True), "sound_every": oc.get("sound_every", 60),
+                                        "notes": oc.get("notes", ""), "sound": oc.get("sound", False), "sound_every": oc.get("sound_every", 60),
                                         "sound_volume": oc.get("sound_volume", 0.5), "sound_death": oc.get("sound_death", True),
                                         "remind": bool(oc.get("remind", False)), "remind_points": oc.get("remind_points", ["", "", ""]),
                                         "remind_secs": oc.get("remind_secs", 8), "remind_auto": _remind_points({}, i18n.LANG["code"])})
@@ -1690,6 +1782,8 @@ def make_handler(gd, cfg, lcu):
                     k = (cfg.get("riot_api_key") or "").strip()
                     threading.Thread(target=cloud, args=(cfg, "PUT", "/api/sync/riotkey", {"key": k}), daemon=True).start()
                 save_config(cfg)
+                if any(k in body for k in ("learn_focus", "main_role", "champion_pool")):
+                    COACH.clear()   # tasks follow the new questionnaire answers
                 return self._send(200, {"ok": True})
             if self.path == "/api/meta/crawl":
                 if not (cfg.get("riot_api_key") or "").startswith("RGAPI-"):

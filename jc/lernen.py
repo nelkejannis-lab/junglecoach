@@ -316,8 +316,8 @@ def highlights(match, timeline, puuid, top=5):
         for e in f.get("events", []):
             ty, ts = e.get("type"), e.get("timestamp", 0)
             if ty == "CHAMPION_KILL" and (e.get("killerId") == pid or pid in (e.get("assistingParticipantIds") or [])):
-                pos = e.get("position") or {}
-                z = zone(pos.get("x", 7400), pos.get("y", 7400), team)
+                pos = e.get("position")
+                z = zone(pos.get("x", 7400), pos.get("y", 7400), team) if pos else None
                 if e.get("killerId") == pid and not e.get("assistingParticipantIds"):
                     lab = ("Solo-Kill", "Solo kill")
                 elif role == "JUNGLE" and z in ("top", "mid", "bot") and ts < 900000:
